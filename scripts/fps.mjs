@@ -1,0 +1,10 @@
+import path from 'node:path';
+import { serve, launch } from './harness.mjs';
+const server = await serve(path.resolve('dist'), 4900);
+const { browser, page } = await launch({ width: 1280, height: 800 });
+await page.goto('http://127.0.0.1:4900/');
+await page.waitForFunction(() => window.amour, null, { timeout: 120000 });
+await page.evaluate(() => window.amour.setTime(20));
+const fps = await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(n / 3); }; requestAnimationFrame(f); }));
+console.log('software-GL fps:', fps.toFixed(1));
+await browser.close(); server.close();

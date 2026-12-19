@@ -1,0 +1,452 @@
+import './style.css';
+import * as THREE from 'three';
+import { LANGUAGES, DEDICATION } from './data/languages.js';
+import { loadUiFont } from './text/fonts.js';
+import { buildAtlas } from './text/sdfAtlas.js';
+import { buildGarden, PETALS } from './flower/garden.js';
+import { computeExposure } from './flower/exposure.js';
+import { layoutFlower } from './flower/layout.js';
+import { ShellRaycaster } from './flower/shell.js';
+import { FlowerRenderer } from './render/flowerRenderer.js';
+import { createParticles } from './render/particles.js';
+import { CameraRig, MAX_ZOOM, FRAME, HOME_EL } from './interaction/cameraRig.js';
+import { DURATION, STAGES, timelinePose, stageIndex, stageProgress } from './timeline.js';
+
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const coarse = matchMedia('(pointer:coarse), (max-width:700px)').matches;
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const PRESETS = { mobile: 9600, desktop: 17000, high: 22186 };
+const quality = params.get('quality') || (coarse ? 'mobile' : 'desktop');
+const BUDGET = PRESETS[quality] || PRESETS.desktop;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+function fallback(msg) {
+  document.body.insertAdjacentHTML('beforeend', `<div class="fallback">${msg}</div>`);
+  $('#loader')?.remove();
+}
+
+async function boot() {
+  const canvas = $('#scene');
+  const gl = canvas.getContext('webgl2', { antialias: !coarse, alpha: true, powerPreference: 'high-performance' });
+  if (!gl) return fallback('Amour needs WebGL 2 to bloom.<br/>Please try a recent browser.');
+  const renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true });
+  renderer.setClearColor(0x000000, 0);
+  let pixelRatio = Math.min(devicePixelRatio, coarse ? 1.75 : 2);
+  renderer.setPixelRatio(pixelRatio);
+
+  const bar = $('#loader b');
+  const progress = (f) => { bar.style.width = `${Math.round(f * 100)}%`; };
+  await loadUiFont();
+
+  // 1 ─ typography atlas (browser-shaped text → SDF + coverage)
+  const maxTex = renderer.capabilities.maxTextureSize;
+  const atlas = await buildAtlas(LANGUAGES, {
+    emPx: coarse ? 64 : 96,
+    maxWidth: Math.min(coarse ? 2048 : 4096, maxTex),
+    maxHeight: Math.min(coarse ? 4096 : 4096, maxTex),
+    onProgress: (f) => progress(f * 0.7),
+  });
+  // 2 ─ geometry, visibility, layout
+  await new Promise((r) => setTimeout(r, 0));
+  const garden = buildGarden();
+  const exposure = computeExposure(garden.surfaces); progress(0.8);
+  await new Promise((r) => setTimeout(r, 0));
+  const layout = layoutFlower(garden, atlas, exposure, { budget: BUDGET, em0: 0.02 }); progress(0.95);
+
+  // 3 ─ scene
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.01, 80);
+  const rig = new CameraRig(camera);
+  const flower = new FlowerRenderer({ garden, layout, atlas, renderer, debugShell: params.has('shell') });
+  scene.add(flower.group);
+  const dust = createParticles(coarse ? 120 : 260, reduced);
+  scene.add(dust.object);
+  const caster = new ShellRaycaster(flower.shellData);
+
+  // per-surface instance lists (used for hover / tap picking)
+  const bySurface = garden.surfaces.map(() => []);
+  for (let i = 0; i < layout.count; i++) bySurface[layout.inst.sid[i]].push(i);
+
+  // ── state ───────────────────────────────────────────────────────────────
+  const state = { t: reduced ? DURATION : 0, playing: !reduced, mode: 'timeline', tour: false, tourIdx: 0, tourClock: 0, idle: 99, heroOffset: 0, spin: 0 };
+  const ui = { nav: $('nav'), toggle: $('#toggle'), reset: $('#reset'), tourBtn: $('#tour'), footer: $('footer'), spans: [...document.querySelectorAll('footer span')], ded: $('#dedication'), zoomRead: $('#zoomRead'), tip: $('#tip') };
+
+  const mark = $('#mark');
+  for (let i = 0; i < 8; i++) mark.innerHTML += `<ellipse cy="-8" rx="5" ry="10" transform="rotate(${45 * i})"/>`;
+
+  // dedication (customisable: ?dedication=…, or click it once the rose has bloomed)
+  const saved = (() => { try { return localStorage.getItem('amour.dedication'); } catch { return null; } })();
+  ui.ded.textContent = params.get('dedication') || saved || DEDICATION;
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    rig.resize(innerWidth / innerHeight);
+    dust.material.uniforms.uScale.value = pixelRatio;
+  }
+  addEventListener('resize', () => { resize(); if (state.mode === 'timeline') applyTimelineCamera(); });
+
+  // ── hero phrases for the opening drift (positions in front of the very first camera view) ───────────
+  const FO = [[0, 0], [.49, .4], [-.56, -.32], [-.36, .56], [.42, -.57], [-.64, .17], [.68, -.12], [.06, -.69], [-.03, .71]];
+  function placeHeroes() {
+    const cam0 = camera.clone();
+    const p0 = timelinePose(0, rig.baseDist);
+    const save = { ...rig.cur, t: rig.cur.t.clone() };
+    rig.setPose(p0, false);
+    const cam = rig.camera;
+    const r = new THREE.Vector3(), u = new THREE.Vector3(), z = new THREE.Vector3();
+    cam.matrixWorld.extractBasis(r, u, z);
+    const fov = Math.tan((cam.fov * Math.PI) / 360);
+    const depth = (k) => 3.4 + (k % 3) * 1.0 + (k === 0 ? 0 : 0.4);
+    const half = (k) => { const D = depth(k), hh = D * fov; return [D, hh, hh * cam.aspect]; };
+    const starts = FO.map(([x, y], k) => { const [D, hh, hw] = half(k); return cam.position.clone().addScaledVector(z, -D).addScaledVector(r, x * hw * 0.88).addScaledVector(u, y * hh * 0.8); });
+    rig.setPose(save, false);
+    flower.setHeroes(state.heroOffset, (k) => ({
+      start: starts[k].toArray(),
+      width: (k === 0 ? 0.52 : 0.34) * half(k)[2] * (cam.aspect < 0.8 ? 1.25 : 1),
+      target: [Math.cos(k * 0.7 + 0.4) * 0.85, 0.05 + 0.18 * Math.sin(k), Math.sin(k * 0.7 + 0.4) * 0.85],
+    }));
+    void cam0;
+  }
+
+  function applyTimelineCamera() { rig.setPose(timelinePose(state.t, rig.baseDist)); }
+
+  // ── interaction ─────────────────────────────────────────────────────────
+  const interactive = () => state.t >= 16;
+  const ray = new THREE.Vector3();
+  function rayFrom(cx, cy) {
+    const x = (cx / innerWidth) * 2 - 1, y = -(cy / innerHeight) * 2 + 1;
+    ray.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize();
+    return { o: camera.position.toArray(), d: ray.toArray() };
+  }
+  function pick(cx, cy) {
+    const r = rayFrom(cx, cy);
+    const hit = caster.cast(r.o, r.d, 60);
+    if (!hit) return null;
+    return { ...hit, r, point: new THREE.Vector3(r.o[0] + r.d[0] * hit.t, r.o[1] + r.d[1] * hit.t, r.o[2] + r.d[2] * hit.t) };
+  }
+  function anchorFor(cx, cy) {
+    const h = pick(cx, cy);
+    if (h) return h.point;
+    const r = rayFrom(cx, cy), f = new THREE.Vector3(); camera.getWorldDirection(f);
+    const o = camera.position, d = new THREE.Vector3(...r.d);
+    const tt = rig.cur.t.clone().sub(o).dot(f) / d.dot(f);
+    return o.clone().addScaledVector(d, tt);
+  }
+
+  /** the phrase under a screen position, found on the open-pose shell */
+  function pickPhrase(cx, cy) {
+    const h = pick(cx, cy);
+    if (!h) return -1;
+    const { oB, oT, oQ, oN } = layout.arrays;
+    let best = -1, bs = 1.0;
+    for (const i of bySurface[h.sid]) {
+      const o = i * 4;
+      if (-(oN[o] * h.r.d[0] + oN[o + 1] * h.r.d[1] + oN[o + 2] * h.r.d[2]) < 0.02) continue;
+      const dx = h.point.x - oB[o], dy = h.point.y - oB[o + 1], dz = h.point.z - oB[o + 2];
+      const tl = Math.hypot(oT[o], oT[o + 1], oT[o + 2]);
+      const tx = oT[o] / tl, ty = oT[o + 1] / tl, tz = oT[o + 2] / tl;
+      const px = (dx * tx + dy * ty + dz * tz) / tl;
+      if (Math.abs(px) > 1) continue;
+      const ux = oN[o + 1] * tz - oN[o + 2] * ty, uy = oN[o + 2] * tx - oN[o] * tz, uz = oN[o] * ty - oN[o + 1] * tx;
+      const py = (dx * ux + dy * uy + dz * uz - oQ[o + 3]) / (oT[o + 3] / 2);
+      if (Math.abs(py) > 1) continue;
+      const s = Math.max(Math.abs(px), Math.abs(py));
+      if (s < bs) { bs = s; best = i; }
+    }
+    return best;
+  }
+
+  function takeControl() {
+    if (state.mode === 'timeline') {
+      state.mode = 'free';
+      rig.setPose({ az: rig.cur.az, el: rig.cur.el, dist: rig.cur.dist, t: rig.cur.t.clone() });
+    }
+    if (state.tour) stopTour();
+    rig.collide = true;
+    state.idle = 0;
+  }
+
+  const pointers = new Map();
+  let drag = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!interactive()) return;
+    takeControl();
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    drag = { x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, button: e.button, shift: e.shiftKey, pinch: pointers.size === 2 };
+    rig.dragging = true; rig.vel.az = rig.vel.el = 0; rig.rate = 9;
+    canvas.style.cursor = 'grabbing';
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) {
+      if (e.pointerType === 'mouse' && interactive()) hoverAt(e.clientX, e.clientY);
+      return;
+    }
+    const prev = pointers.get(e.pointerId);
+    const cur = { x: e.clientX, y: e.clientY };
+    if (pointers.size === 2) {
+      const other = [...pointers.entries()].find(([id]) => id !== e.pointerId)[1];
+      const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(cur.x - other.x, cur.y - other.y);
+      const mx = (cur.x + other.x) / 2, my = (cur.y + other.y) / 2, pmx = (prev.x + other.x) / 2, pmy = (prev.y + other.y) / 2;
+      if (d0 > 4) rig.zoomAt(d1 / d0, anchorFor(mx, my));
+      rig.pan(mx - pmx, my - pmy, innerHeight);
+      drag.moved += 10; state.idle = 0;
+    } else {
+      const dx = cur.x - prev.x, dy = cur.y - prev.y;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      const panMode = (rig.goalZoom > 1.2) !== (drag.shift || drag.button === 2);
+      if (panMode) rig.pan(dx, dy, innerHeight);
+      else rig.orbit(-dx * 0.0062, dy * 0.0048);
+      state.idle = 0;
+    }
+    pointers.set(e.pointerId, cur);
+  });
+  const endPointer = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (!pointers.size) {
+      rig.dragging = false; canvas.style.cursor = 'default';
+      if (drag && drag.moved < 6 && performance.now() - drag.t0 < 400 && e.type === 'pointerup') tapAt(e.clientX, e.clientY);
+      drag = null;
+    }
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('wheel', (e) => {
+    if (!interactive()) return;
+    e.preventDefault();
+    takeControl();
+    const unit = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 0.5 : 0.0017;
+    const k = Math.exp(-e.deltaY * unit * (e.ctrlKey ? 4.5 : 1));
+    rig.rate = 9;
+    rig.zoomAt(k, anchorFor(e.clientX, e.clientY));
+  }, { passive: false });
+
+  canvas.addEventListener('dblclick', (e) => {
+    if (!interactive()) return;
+    takeControl();
+    if (rig.goalZoom > 3) return goHome();
+    const h = pick(e.clientX, e.clientY);
+    if (!h) return;
+    // face the petal: blend the surface normal (towards the viewer) with the current direction
+    let n = new THREE.Vector3(...h.n).normalize();
+    if (n.dot(new THREE.Vector3(...h.r.d)) > 0) n.negate();
+    const cur = new THREE.Vector3(Math.sin(rig.cur.az) * Math.cos(rig.cur.el), Math.sin(rig.cur.el), Math.cos(rig.cur.az) * Math.cos(rig.cur.el));
+    const d = n.multiplyScalar(0.55).add(cur.multiplyScalar(0.45)).normalize();
+    rig.rate = 3.2; rig.collide = false;
+    rig.setGoal({ az: Math.atan2(d.x, d.z), el: clamp(Math.asin(d.y), -0.2, 1.3), dist: rig.baseDist / 7, t: h.point });
+  });
+
+  function goHome() {
+    rig.rate = 3.4; rig.collide = false;
+    const h = rig.homePose();
+    // choose the nearest equivalent azimuth so the flower does not spin backwards
+    h.az = rig.cur.az;
+    rig.setGoal(h); rig.vel.az = rig.vel.el = 0;
+  }
+  ui.reset.addEventListener('click', () => { takeControl(); goHome(); });
+
+  // hover glow + tap tooltip
+  let hoverIdx = -1, hoverReq = 0, lastMove = null, tipTimer = 0;
+  function hoverAt(x, y) {
+    lastMove = [x, y];
+    if (hoverReq) return;
+    hoverReq = requestAnimationFrame(() => {
+      hoverReq = 0;
+      if (!lastMove || rig.zoom < 1.5) { setHover(-1); return; }
+      const i = pickPhrase(lastMove[0], lastMove[1]);
+      setHover(i);
+    });
+  }
+  function setHover(i) {
+    if (i === hoverIdx) return;
+    hoverIdx = i; flower.setHover(i);
+    canvas.style.cursor = i >= 0 ? 'pointer' : 'default';
+  }
+  function tapAt(x, y) {
+    const i = pickPhrase(x, y);
+    setHover(i);
+    clearTimeout(tipTimer);
+    if (i < 0) { ui.tip.classList.remove('on'); return; }
+    const info = atlas.info[layout.inst.phrase[i]];
+    ui.tip.textContent = info.name;
+    ui.tip.style.left = `${clamp(x, 60, innerWidth - 60)}px`; ui.tip.style.top = `${y}px`;
+    ui.tip.classList.add('on');
+    tipTimer = setTimeout(() => ui.tip.classList.remove('on'), 2400);
+  }
+
+  // macro tour: a slow glide over the curved petals, language by language
+  let waypoints = null;
+  function buildWaypoints() {
+    const { inst } = layout, { oN } = layout.arrays, list = [];
+    for (let j = 0; j < 14; j++) {
+      const th = j * 2.399963, ring = 0.55 + 0.4 * ((j * 7) % 5) / 4;
+      const target = [Math.cos(th) * ring, 0.1 + 0.25 * (j % 3), Math.sin(th) * ring];
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < layout.count; i++) {
+        if (inst.sid[i] >= PETALS || inst.expo[i] < 0.8) continue;
+        const dx = inst.center[i * 3] - target[0], dy = inst.center[i * 3 + 1] - target[1], dz = inst.center[i * 3 + 2] - target[2];
+        const dd = dx * dx + dy * dy + dz * dz;
+        if (dd < bd) { bd = dd; best = i; }
+      }
+      if (best < 0) continue;
+      const c = [inst.center[best * 3], inst.center[best * 3 + 1], inst.center[best * 3 + 2]];
+      const n = new THREE.Vector3(oN[best * 4], oN[best * 4 + 1], oN[best * 4 + 2]);
+      const out = new THREE.Vector3(c[0], 0, c[2]).normalize();
+      const d = n.multiplyScalar(0.7).addScaledVector(out, 0.5).add(new THREE.Vector3(0, 0.35, 0)).normalize();
+      list.push({ az: Math.atan2(d.x, d.z), el: clamp(Math.asin(d.y), 0.05, 1.2), dist: rig.baseDist / 10, t: new THREE.Vector3(...c) });
+    }
+    return list;
+  }
+  function startTour() {
+    if (!interactive()) return;
+    takeControl();
+    waypoints ||= buildWaypoints();
+    state.tour = true; state.tourIdx = 0; state.tourClock = 0;
+    ui.tourBtn.setAttribute('aria-pressed', 'true');
+    rig.rate = 1.7; rig.collide = false;
+    rig.setGoal(waypoints[0]);
+  }
+  function stopTour() {
+    state.tour = false; ui.tourBtn.setAttribute('aria-pressed', 'false'); rig.rate = 9;
+  }
+  ui.tourBtn.addEventListener('click', () => (state.tour ? (stopTour(), goHome()) : startTour()));
+
+  // save a high-resolution picture of the finished flower
+  $('#save').addEventListener('click', () => {
+    const w0 = innerWidth, h0 = innerHeight;
+    const scale = Math.min(3, 4096 / Math.max(w0, h0), maxTex / Math.max(w0, h0));
+    const W = Math.round(w0 * scale), H = Math.round(h0 * scale);
+    renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+    renderer.render(scene, camera);
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    const c = out.getContext('2d');
+    const bg = c.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.62);
+    bg.addColorStop(0, '#2a0d1d'); bg.addColorStop(1, '#07050b');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.drawImage(canvas, 0, 0, W, H);
+    renderer.setPixelRatio(pixelRatio); resize();
+    out.toBlob((b) => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'amour.png'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+  });
+
+  // pause / play / replay
+  function syncToggle() {
+    const play = state.playing;
+    ui.toggle.title = ui.toggle.ariaLabel = play ? 'Pause' : 'Play';
+    ui.toggle.querySelector('path').setAttribute('d', play ? 'M9 6V18M15 6V18' : 'M7 5L18 12L7 19Z');
+  }
+  ui.toggle.addEventListener('click', () => {
+    if (reduced && !state.playing && state.t >= DURATION) return replay();
+    state.playing = !state.playing; syncToggle();
+  });
+  function replay() {
+    stopTour();
+    state.heroOffset++;
+    state.t = 0; state.mode = 'timeline'; state.playing = true; state.idle = 99; state.spin = 0;
+    rig.rate = 9; rig.vel.az = rig.vel.el = 0; rig.dragging = false;
+    pointers.clear(); setHover(-1); ui.tip.classList.remove('on');
+    applyTimelineCamera();
+    placeHeroes();
+    syncToggle();
+  }
+  $('#replay').addEventListener('click', replay);
+
+  // dedication editing
+  ui.ded.addEventListener('focus', () => ui.ded.classList.add('editing'));
+  ui.ded.addEventListener('blur', () => {
+    const v = ui.ded.textContent.trim() || DEDICATION;
+    ui.ded.textContent = v;
+    try { localStorage.setItem('amour.dedication', v); } catch { /* private mode */ }
+  });
+  ui.ded.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); });
+  ui.ded.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ui.ded.blur(); } e.stopPropagation(); });
+  addEventListener('keydown', (e) => {
+    if (e.target === ui.ded) return;
+    if (e.key === ' ') { e.preventDefault(); ui.toggle.click(); }
+    if (!interactive()) return;
+    takeControl();
+    const k = { ArrowLeft: [0.08, 0], ArrowRight: [-0.08, 0], ArrowUp: [0, -0.06], ArrowDown: [0, 0.06] }[e.key];
+    if (k) rig.orbit(k[0], k[1]);
+    if (e.key === '+' || e.key === '=') rig.zoomAt(1.3, rig.cur.t);
+    if (e.key === '-') rig.zoomAt(1 / 1.3, rig.cur.t);
+    if (e.key === '0' || e.key === 'Escape') goHome();
+  });
+
+  // ── main loop ───────────────────────────────────────────────────────────
+  resize();
+  placeHeroes();
+  syncToggle();
+  if (reduced) applyTimelineCamera(); else applyTimelineCamera();
+  ui.nav.hidden = false;
+
+  let last = performance.now(), slow = 0, lastStage = -1, lastProgress = -1, lastReadout = '';
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (state.playing) state.t = Math.min(DURATION, state.t + dt);
+    const t = state.t;
+
+    if (state.mode === 'timeline') {
+      applyTimelineCamera();
+      if (t >= DURATION && state.playing) { state.mode = 'free'; state.idle = 99; }
+    } else {
+      state.idle += dt;
+      // slow turn while nobody is inspecting the flower
+      const want = state.playing && !state.tour && !reduced && !rig.dragging && rig.zoom < 1.06 && state.idle > 2.4 ? 1 : 0;
+      state.spin += (want - state.spin) * (1 - Math.exp(-dt * 1.4));
+      const da = state.spin * dt * 0.075;
+      rig.goal.az += da; rig.cur.az += da;
+      if (state.tour) {
+        state.tourClock += dt;
+        if (state.tourClock > 5.8) { state.tourClock = 0; state.tourIdx = (state.tourIdx + 1) % waypoints.length; rig.setGoal(waypoints[state.tourIdx]); }
+      }
+      rig.update(dt, interactive() ? caster : null);
+    }
+
+    flower.update(t, camera);
+    dust.material.uniforms.uTime.value = reduced ? 0 : now / 1000;
+    renderer.render(scene, camera);
+
+    // interface
+    const stage = stageIndex(t);
+    if (stage !== lastStage) { ui.spans.forEach((s, i) => s.classList.toggle('active', i === stage)); lastStage = stage; }
+    const pr = Math.round(stageProgress(t) * 1000);
+    if (pr !== lastProgress) { ui.footer.style.setProperty('--progress', `${(pr / 10) * (4 / 3)}%`); lastProgress = pr; }
+    ui.footer.classList.toggle('done', t >= DURATION);
+    ui.ded.style.opacity = smoothstep(17.6, 20, t);
+    ui.ded.classList.toggle('editable', t >= 19.5);
+    const z = rig.zoom;
+    const read = z > 1.05 ? `×${z < 10 ? z.toFixed(1) : Math.round(z)}` : '';
+    if (read !== lastReadout) { ui.zoomRead.textContent = read; ui.zoomRead.style.opacity = read ? 0.8 : 0; lastReadout = read; }
+    const off = interactive() && (z > 1.04 || Math.abs(rig.cur.el - HOME_EL) > 0.12 || rig.cur.t.distanceTo(new THREE.Vector3(0, FRAME.cy, 0)) > 0.1);
+    ui.reset.hidden = !off;
+
+    // adaptive resolution: step the pixel ratio down if the GPU struggles
+    if (dt > 0.034 && now > 4000) slow++; else slow = Math.max(0, slow - 1);
+    if (slow > 50 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); slow = 0; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  progress(1);
+  $('#loader').classList.add('gone');
+  setTimeout(() => $('#loader')?.remove(), 1200);
+
+  // test / debugging hook (also handy in the console): window.amour.setTime(10)
+  window.amour = {
+    layout, atlas, garden, rig, state, quality,
+    setTime(t) { state.t = t; state.playing = false; syncToggle(); if (state.mode === 'timeline') applyTimelineCamera(); },
+    freeCam(p) { state.mode = 'free'; state.playing = false; rig.setPose({ az: p.az, el: p.el, dist: rig.baseDist / p.zoom, t: new THREE.Vector3(...p.target) }); syncToggle(); },
+    focus(i) { const o = i * 4, a = layout.arrays; return [a.oB[o], a.oB[o + 1], a.oB[o + 2]]; },
+    pickPhrase, MAX_ZOOM,
+  };
+}
+
+boot().catch((err) => { console.error(err); fallback('Something went wrong while weaving the flower.'); });

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#07050b" />
+    <link rel="icon" href="data:," />
+    <title>Amour — A flower in words</title>
+  </head>
+  <body>
+    <header>
+      <svg id="mark" viewBox="-20 -20 40 40" aria-hidden="true"></svg>Amour
+      <nav hidden>
+        <button id="reset" hidden aria-label="Reset view" title="Reset view">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></svg>
+        </button>
+        <button id="tour" aria-label="Macro tour" title="Macro tour">
+          <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6M7.3 10.5c1-2 3-2.6 5-1.6" /></svg>
+        </button>
+        <button id="save" aria-label="Save image" title="Save image">
+          <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></svg>
+        </button>
+        <button id="toggle" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 24 24"><path d="M9 6V18M15 6V18" /></svg>
+        </button>
+        <button id="replay" aria-label="Replay" title="Replay">
+          <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+        </button>
+      </nav>
+    </header>
+    <main><canvas id="scene" aria-label="A rose woven from the words I love you in 117 languages"></canvas></main>
+    <p id="dedication" contenteditable="true" spellcheck="false" title="Click to write your own dedication"></p>
+    <div id="zoomRead" aria-hidden="true"></div>
+    <div id="tip" role="status"></div>
+    <div id="loader"><div><span>Weaving 117 languages…</span><i><b></b></i></div></div>
+    <footer>
+      <div></div>
+      <span>Drift</span><span>Gather</span><span>Bloom</span><span>Reveal</span>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

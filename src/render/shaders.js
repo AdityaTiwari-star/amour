@@ -1,0 +1,186 @@
+/**
+ * GLSL for the flower. Three pieces share one pose function so that visible text and the invisible depth
+ * shell always agree on where the petal is, at every moment of the bloom:
+ *   • pose blending   – closed bud ⇄ open bloom, with points travelling on arcs around the petal's hinge
+ *   • text pass       – instanced bent strips (3 surface samples → quadratic) sampling the SDF/coverage atlas
+ *   • shell pass      – colour-less depth-only geometry (occlusion without any visible solid petal)
+ */
+export const MAX_SURFACES = 48;
+
+const POSE = /* glsl */ `
+uniform float uTime;
+uniform vec3 uHinge[${MAX_SURFACES}];
+uniform vec4 uSurf[${MAX_SURFACES}];   // x bloom start, y bloom duration, z shell activation time
+
+float smoother(float x){ x = clamp(x, 0., 1.); return x*x*x*(x*(x*6.-15.)+10.); }
+
+// Closed → open: direction and length are interpolated separately around the hinge, so petals swing on
+// arcs instead of shrinking along a straight chord.
+vec3 arcBlend(vec3 pc, vec3 po, float b, vec3 H){
+  vec3 vc = pc - H, vo = po - H;
+  float lc = length(vc), lo = length(vo);
+  if (lc < 1e-4 || lo < 1e-4) return mix(pc, po, b);
+  vec3 d = mix(vc/lc, vo/lo, b);
+  float ld = length(d);
+  d = ld > 1e-4 ? d/ld : vo/lo;
+  return H + d * mix(lc, lo, b);
+}
+float bloomOf(int sid){ vec4 s = uSurf[sid]; return smoother((uTime - s.x)/s.y); }
+`;
+
+export const textVertex = /* glsl */ `
+precision highp float;
+precision highp int;
+${POSE}
+uniform vec3 uCamRight, uCamUp;
+uniform float uHover;
+uniform float uEps;
+uniform float uFade;
+uniform vec3 uLightDir;
+attribute vec4 oB, oT, oQ, oN, cB, cT, cQ, cN, rect, meta, fl, tim;
+varying vec2 vUv;
+varying vec4 vCol;
+varying float vHov;
+
+vec3 petalPal(float t){
+  vec3 a = vec3(.30,.010,.085), b = vec3(.80,.085,.28), c = vec3(1.,.44,.58), d = vec3(1.,.84,.89);
+  return t < .38 ? mix(a,b,t/.38) : t < .72 ? mix(b,c,(t-.38)/.34) : mix(c,d,(t-.72)/.28);
+}
+vec3 leafPal(float t){
+  vec3 a = vec3(.010,.17,.095), b = vec3(.06,.52,.30), c = vec3(.40,.90,.58), d = vec3(.82,1.,.88);
+  return t < .38 ? mix(a,b,t/.38) : t < .72 ? mix(b,c,(t-.38)/.34) : mix(c,d,(t-.72)/.28);
+}
+
+void main(){
+  int sid = int(oB.w + .5);
+  float b = bloomOf(sid);
+  vec3 H = uHinge[sid];
+  vec3 oA = oB.xyz - oT.xyz + oQ.xyz, oC = oB.xyz + oT.xyz + oQ.xyz;
+  vec3 cA = cB.xyz - cT.xyz + cQ.xyz, cC = cB.xyz + cT.xyz + cQ.xyz;
+  vec3 Bp = arcBlend(cB.xyz, oB.xyz, b, H);
+  vec3 Ap = arcBlend(cA, oA, b, H);
+  vec3 Cp = arcBlend(cC, oC, b, H);
+  vec3 Nf = normalize(mix(cN.xyz, oN.xyz, b));
+  vec3 Tp = (Cp - Ap) * .5, Qp = (Ap + Cp) * .5 - Bp;
+
+  float x = position.x;                          // -1 … 1 along the phrase
+  vec3 tang = Tp + 2. * Qp * x;
+  vec3 P = Bp + Tp * x + Qp * x * x;
+  vec3 up = normalize(cross(Nf, tang));
+  float cellH = oT.w, yOff = oQ.w;
+  float yy = position.y * cellH + yOff;
+  vec3 surfV = P + up * yy + Nf * uEps;
+
+  // ── opening drift → gather ─────────────────────────────────────────────
+  float g = clamp((uTime - tim.x) / tim.y, 0., 1.);
+  float ge = g*g*(3. - 2.*g);
+  float seed = tim.w;
+  bool hero = tim.z > .5;
+  vec3 r0 = fl.xyz - Bp;
+  float k = 1. - ge;
+  float ang = (hero ? 2.4 : (seed*2. - 1.) * 4.2) * (1. - k);   // 0 at the start → spirals in
+  float ca = cos(ang), sa = sin(ang);
+  vec3 rr = vec3(ca*r0.x + sa*r0.z, r0.y, -sa*r0.x + ca*r0.z) * k;
+  rr += vec3(sin(uTime*.57 + seed*25.), cos(uTime*.41 + seed*19.), sin(uTime*.33 + seed*13.)) * (hero ? .03 : .09) * k;
+  vec3 centre = Bp + rr;
+  float hw = length(oT.xyz);
+  float sc = mix(fl.w, 1., ge);
+  vec3 flV = centre + (uCamRight * (x * hw) + uCamUp * yy) * sc;
+  float m = smoothstep(.5, 1., g);
+  vec3 V = mix(flV, surfV, m);
+  gl_Position = projectionMatrix * viewMatrix * vec4(V, 1.);
+
+  vUv = vec2(mix(rect.x, rect.z, (x + 1.) * .5), mix(rect.w, rect.y, position.y + .5));
+
+  // ── colour: crimson shadows → rose → blush highlights, lit from the viewer's upper left ─────────
+  vec3 Nv = normalize(mat3(viewMatrix) * Nf);
+  float kind = meta.x, u = meta.y, edge = meta.z, expo = meta.w;
+  float lam = max(dot(Nv, uLightDir), 0.);
+  float tone;
+  vec3 col;
+  float alpha = 1.;
+  if (kind < .5) {
+    tone = .31 + .36 * pow(u, 1.15) + .26 * pow(edge, 2.2);
+    tone *= mix(.6, 1., expo);
+    tone += (lam - .42) * .30;
+    col = petalPal(clamp(tone, 0., 1.));
+  } else {
+    tone = .20 + .36 * u + .18 * edge;
+    if (kind > 2.5) tone = .28 + .30 * pow(max(dot(Nv, uLightDir), 0.), .8) + .12 * expo;
+    tone *= mix(.5, 1., expo);
+    tone += (lam - .42) * .26;
+    col = leafPal(clamp(tone, 0., 1.));
+    if (kind > 2.5) alpha *= 1. - smoothstep(.74, 1., u);   // the stem dissolves into the dark
+  }
+  // glancing view: letters get thin, dim them a little so they don't shimmer
+  float facing = abs(dot(Nv, normalize(-(viewMatrix * vec4(P, 1.)).xyz)));
+  alpha *= mix(.35, 1., smoothstep(.04, .35, facing));
+
+  vec3 fc = hero ? vec3(1., .72, .81) : (kind < .5 ? vec3(1., .58, .74) : vec3(.63, 1., .79));
+  float fa = hero ? 1. : (seed > .9 ? .07 + .4 * pow((seed - .9) / .1, 2.) : 0.);   // a sparse, faint drift
+  float cm = smoothstep(.2, .95, g);
+  vCol = mix(vec4(fc, fa), vec4(col, alpha), cm);
+  vCol.a *= uFade;
+  vHov = (float(gl_InstanceID) == uHover) ? 1. : 0.;
+}
+`;
+
+export const textFragment = /* glsl */ `
+precision highp float;
+uniform sampler2D uAtlas;
+uniform vec2 uAtlasSize;
+varying vec2 vUv;
+varying vec4 vCol;
+varying float vHov;
+void main(){
+  // texels covered by one screen pixel → decides between SDF (magnified) and mip-filtered coverage (minified)
+  vec2 px = vUv * uAtlasSize;
+  float rho = max(length(dFdx(px)), length(dFdy(px)));
+  vec2 s = texture2D(uAtlas, vUv).rg;
+  float sd = s.r;
+  float w = max(fwidth(sd) * .72, .0035);
+  float thr = .5 - .075 * vHov;
+  float aSdf = smoothstep(thr - w, thr + w, sd);
+  float t = smoothstep(.85, 2.1, rho);
+  float a = mix(aSdf, s.g, t);
+  // thin strokes lose a bit of weight when minified: give them a gentle boost so the rose stays luminous
+  a = min(1., a * (1. + 1.0 * t));
+  a *= vCol.a;
+  if (a < .004) discard;
+  vec3 c = vCol.rgb + vHov * vec3(.55, .42, .45);
+  gl_FragColor = vec4(c, min(1., a + vHov * .4 * a));
+}
+`;
+
+export const shellVertex = /* glsl */ `
+precision highp float;
+precision highp int;
+${POSE}
+attribute vec3 posC;
+attribute float sid;
+varying float vAct;
+varying vec3 vPos;
+void main(){
+  int s = int(sid + .5);
+  vec3 p = arcBlend(posC, position, bloomOf(s), uHinge[s]);
+  vAct = uSurf[s].z;
+  vPos = p;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+}
+`;
+
+export const shellFragment = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uDebug;
+varying float vAct;
+varying vec3 vPos;
+void main(){
+  if (uTime < vAct) discard;
+  if (uDebug > .5) {
+    vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+    float l = abs(dot(n, normalize(vec3(-.4, .7, .6))));
+    gl_FragColor = vec4(vec3(.85, .25, .4) * (.25 + .75 * l), 1.);
+  } else gl_FragColor = vec4(0.);
+}
+`;
