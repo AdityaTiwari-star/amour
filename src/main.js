@@ -13,6 +13,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { THEMES, ThemeController } from './themes.js';
+import { createNameParticles } from './render/nameParticles.js';
 import { createParticles } from './render/particles.js';
 import { CameraRig, MAX_ZOOM, FRAME, HOME_EL } from './interaction/cameraRig.js';
 import { DURATION, STAGES, timelinePose, stageIndex, stageProgress } from './timeline.js';
@@ -79,6 +80,9 @@ async function boot() {
   const dust = createParticles(coarse ? 120 : 260, reduced);
   scene.add(dust.object);
   const caster = new ShellRaycaster(flower.shellData);
+  const nameFx = createNameParticles();
+  scene.add(nameFx.object);
+  const burst = { k: 99 };   // seconds into a name burst (a replay of the finale after the dedication is edited)
 
   // colour themes (?theme=rose|golden|moon|aurora, remembered between visits, T cycles)
   const themes = new ThemeController({ flowerUniforms: flower.uniforms, backdropUniforms: backdrop.material.uniforms, dustUniforms: dust.material.uniforms, bloom, bloomBase: BLOOM_BASE });
@@ -119,7 +123,7 @@ async function boot() {
     rig.resize(innerWidth / innerHeight);
     dust.material.uniforms.uScale.value = pixelRatio;
   }
-  addEventListener('resize', () => { resize(); if (state.mode === 'timeline') applyTimelineCamera(); });
+  addEventListener('resize', () => { resize(); nameFx.setText(ui.ded); if (state.mode === 'timeline') applyTimelineCamera(); });
 
   // ── hero phrases for the opening drift (positions in front of the very first camera view) ───────────
   const FO = [[0, 0], [.49, .4], [-.56, -.32], [-.36, .56], [.42, -.57], [-.64, .17], [.68, -.12], [.06, -.69], [-.03, .71]];
@@ -394,7 +398,10 @@ async function boot() {
   ui.ded.addEventListener('focus', () => ui.ded.classList.add('editing'));
   ui.ded.addEventListener('blur', () => {
     const v = ui.ded.textContent.trim() || DEDICATION;
+    const changed = nameFx.last !== v;
     ui.ded.textContent = v;
+    nameFx.last = v; nameFx.setText(ui.ded);
+    if (changed && !reduced) burst.k = 0;
     try { localStorage.setItem('amour.dedication', v); } catch { /* private mode */ }
   });
   ui.ded.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); });
@@ -413,12 +420,13 @@ async function boot() {
 
   // ── main loop ───────────────────────────────────────────────────────────
   resize();
+  nameFx.setText(ui.ded); nameFx.last = ui.ded.textContent.trim();
   placeHeroes();
   syncToggle();
   if (reduced) applyTimelineCamera(); else applyTimelineCamera();
   ui.nav.hidden = false;
 
-  const _c = new THREE.Vector3();
+  const _c = new THREE.Vector3(), _white = new THREE.Vector3(1, 1, 1);
   let last = performance.now(), slow = 0, lastStage = -1, lastProgress = -1, lastReadout = '';
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -467,7 +475,18 @@ async function boot() {
     const pr = Math.round(stageProgress(t) * 1000);
     if (pr !== lastProgress) { ui.footer.style.setProperty('--progress', `${(pr / 10) * (4 / 3)}%`); lastProgress = pr; }
     ui.footer.classList.toggle('done', t >= DURATION);
-    ui.ded.style.opacity = smoothstep(17.6, 20, t);
+    if (burst.k < 90) burst.k += dt;
+    {
+      const nu = nameFx.material.uniforms;
+      let prog = 0, fade = 0, domOp = smoothstep(18.9, 20.2, t);
+      if (!reduced) {
+        if (burst.k < 4) { prog = Math.min(1, burst.k / 2.3); fade = 1 - smoothstep(2.5, 3.5, burst.k); domOp = smoothstep(2.0, 3.1, burst.k); }
+        else if (t < DURATION + 0.01) { prog = Math.min(1, Math.max(0, (t - 16.6) / 2.6)); fade = 1 - smoothstep(19.3, 20.3, t); }
+      }
+      nu.uProg.value = prog; nu.uFade.value = fade; nu.uPx.value = pixelRatio; nu.uClock.value = clock;
+      nu.uColor.value.copy(themes.vecs.emberA).lerp(_white, 0.35);
+      ui.ded.style.opacity = domOp;
+    }
     ui.ded.classList.toggle('editable', t >= 19.5);
     const z = rig.zoom;
     const read = z > 1.05 ? `×${z < 10 ? z.toFixed(1) : Math.round(z)}` : '';
