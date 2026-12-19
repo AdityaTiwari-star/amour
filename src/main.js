@@ -112,7 +112,7 @@ async function boot() {
     themes.set(i);
     const th = themes.theme;
     try { localStorage.setItem('amour.theme', th.id); } catch { /* private mode */ }
-    markLook();
+    markLook(); logoFlare();
     if (announce) {
       themeLabel.textContent = th.name; themeLabel.classList.add('show');
       clearTimeout(themeTimer); themeTimer = setTimeout(() => themeLabel.classList.remove('show'), 1600);
@@ -157,7 +157,12 @@ async function boot() {
   const ui = { nav: $('nav'), toggle: $('#toggle'), reset: $('#reset'), tourBtn: $('#tour'), footer: $('footer'), spans: [...document.querySelectorAll('footer span')], ded: $('#dedication'), seal: $('#seal'), zoomRead: $('#zoomRead'), tip: $('#tip') };
 
   const mark = $('#mark');
-  for (let i = 0; i < 8; i++) mark.innerHTML += `<ellipse cy="-8" rx="5" ry="10" transform="rotate(${45 * i})"/>`;
+  for (let i = 0; i < 8; i++) mark.innerHTML += `<g transform="rotate(${45 * i})"><ellipse cy="-8" rx="5" ry="10" style="--k:${i}"/></g>`;
+  mark.innerHTML += '<circle class="heart" r="2.2"/>';
+  const logoEl = $('#logo');
+  // replay the logo's entrance (used when the look changes)
+  function logoFlare() { logoEl.classList.remove('flare'); void logoEl.offsetWidth; logoEl.classList.add('flare'); }
+  logoEl.addEventListener('click', logoFlare);
 
   // dedication (customisable: ?dedication=…, or click it once the rose has bloomed)
   const saved = (() => { try { return localStorage.getItem('amour.dedication'); } catch { return null; } })();

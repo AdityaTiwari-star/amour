@@ -213,3 +213,84 @@ body.gift #quote { top: clamp(120px, 20vh, 190px); }
 @media (min-aspect-ratio: 5/4) {
   #quote, body.gift #quote { left: max(4vw, 24px); top: 50%; transform: translateY(-50%); width: min(25vw, 340px); text-align: left; }
 }
+
+/* ── the Amour logo: a living mark and wordmark that change with every look ───────────────── */
+#logo { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; -webkit-user-select: none; position: relative; }
+html { --l1: #ffd9e6; --l2: #ff5c93; --l3: #ffffff; --lg: #ff5c93; --ls: #1a0610; }
+html[data-theme='golden'] { --l1: #ffe3a3; --l2: #ff9d2e; --l3: #fffbe8; --lg: #ffae3d; }
+html[data-theme='moon'] { --l1: #cfe0ff; --l2: #7fa6ff; --l3: #ffffff; --lg: #8fb2ff; }
+html[data-theme='aurora'] { --l1: #8dffd9; --l2: #b583ff; --l3: #ff9be0; --lg: #7dffd0; }
+html[data-theme='anime'] { --l1: #fff1f7; --l2: #ff7fb0; --l3: #fff; --lg: #ff7fb0; --ls: #240a2e; }
+html[data-theme='comet'] { --l1: #fff6d8; --l2: #ffb347; --l3: #fff; --lg: #ffbb66; --ls: #0b0a2a; }
+html[data-theme='crossing'] { --l1: #5a1d52; --l2: #e0457f; --l3: #5a1d52; --lg: #fff; --ls: #fff; }
+html[data-theme='train'] { --l1: #ffe9c4; --l2: #ff8a5c; --l3: #fff; --lg: #ffb069; --ls: #1a0716; }
+html[data-theme='crimson'] { --l1: #fff4ee; --l2: #ff7a5c; --l3: #fff; --lg: #ff5a3c; --ls: #1c0208; }
+html[data-theme='ink'] { --l1: #1d1613; --l2: #1d1613; --l3: #1d1613; --lg: #f2e9d6; --ls: #f2e9d6; }
+html[data-theme='neon'] { --l1: #ffe9fb; --l2: #ff4fd8; --l3: #5ff3ff; --lg: #ff4fd8; --ls: #12031a; }
+
+#mark { overflow: visible; animation: markSpin 48s linear infinite; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lg) 70%, transparent)); transition: transform .6s cubic-bezier(.2, 1.2, .3, 1), filter .6s, color .8s; }
+#mark ellipse { transform-origin: 0 0; transform-box: view-box; animation: petalBreath 5.2s ease-in-out infinite, petalDraw 1.6s ease-out both; animation-delay: calc(var(--k) * -.65s), calc(var(--k) * .09s); stroke-dasharray: 60; }
+#mark .heart { fill: currentColor; stroke: none; animation: heartBeat 2.6s ease-in-out infinite; transform-origin: 0 0; transform-box: view-box; }
+#logo:hover #mark, #logo.flare #mark { transform: scale(1.14) rotate(40deg); filter: drop-shadow(0 0 12px var(--lg)); }
+@keyframes markSpin { to { rotate: 360deg; } }
+@keyframes petalBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+@keyframes petalDraw { from { stroke-dashoffset: 60; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes heartBeat { 0%, 100% { transform: scale(1); opacity: .8; } 14% { transform: scale(1.7); opacity: 1; } 28% { transform: scale(1); } 42% { transform: scale(1.4); } 56% { transform: scale(1); } }
+
+#wordmark { display: inline-flex; position: relative; line-height: 1; padding-bottom: .06em; }
+#wordmark i {
+  font-style: normal; display: inline-block; letter-spacing: .01em;
+  background: linear-gradient(100deg, var(--l1) 0%, var(--l1) 30%, var(--l3) 46%, var(--l2) 56%, var(--l1) 72%, var(--l1) 100%); background-size: 320% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--lg) 55%, transparent)) drop-shadow(0 1px 4px #0007);
+  animation: logoIn .9s cubic-bezier(.2, .9, .25, 1.15) both, logoShine 5.5s ease-in-out infinite, logoFloat 4.8s ease-in-out infinite;
+  animation-delay: calc(.35s + var(--k) * .08s), calc(1.4s + var(--k) * -.16s), calc(var(--k) * -.55s);
+}
+#logo:hover #wordmark i { animation-duration: .9s, 1.6s, 1.2s; }
+#wordmark .spark { position: absolute; right: -.52em; top: -.1em; font: 400 .42em Arial, sans-serif; color: var(--l3); text-shadow: 0 0 8px var(--lg); animation: twinkle 2.8s ease-in-out infinite; opacity: .9; }
+@keyframes logoIn { from { opacity: 0; transform: translateY(-.55em) scale(.6) rotate(-8deg); filter: blur(8px); } to { opacity: 1; transform: none; } }
+@keyframes logoShine { 0% { background-position: 120% 0; } 55%, 100% { background-position: -40% 0; } }
+@keyframes logoFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -.045em; } }
+@keyframes twinkle { 0%, 100% { transform: scale(.55) rotate(0); opacity: .35; } 50% { transform: scale(1.25) rotate(90deg); opacity: 1; } }
+#logo.flare #wordmark i { animation: logoIn .8s cubic-bezier(.2, .9, .25, 1.15) both, logoShine 5.5s ease-in-out infinite, logoFloat 4.8s ease-in-out infinite; animation-delay: calc(var(--k) * .07s), calc(.9s + var(--k) * -.16s), calc(var(--k) * -.55s); }
+
+/* aurora: the colours drift */
+html[data-theme='aurora'] #wordmark { animation: hueDrift 9s linear infinite; }
+@keyframes hueDrift { to { filter: hue-rotate(360deg); } }
+
+/* anime looks: bold sticker letters with a dark edge */
+html[data-group='anime'] #wordmark i {
+  background: none; -webkit-background-clip: border-box; background-clip: border-box; -webkit-text-fill-color: var(--l1); color: var(--l1);
+  -webkit-text-stroke: .075em var(--ls); paint-order: stroke fill; text-shadow: 0 .06em 0 var(--ls), 0 0 .5em color-mix(in srgb, var(--lg) 50%, transparent); filter: none;
+  animation: logoIn .9s cubic-bezier(.2, .9, .25, 1.15) both, stickerBounce 2.8s ease-in-out infinite; animation-delay: calc(.35s + var(--k) * .08s), calc(var(--k) * -.28s);
+}
+@keyframes stickerBounce { 0%, 100% { translate: 0 0; } 20% { translate: 0 -.1em; } 40% { translate: 0 0; } }
+html[data-group='anime'] #wordmark .spark { color: #fff; -webkit-text-stroke: 0; font-size: .5em; }
+html[data-theme='crossing'] #wordmark i { -webkit-text-fill-color: #5a1d52; color: #5a1d52; -webkit-text-stroke: .08em #fff; }
+
+/* ink wash: a brush stroke reveals black letters; the mark is the red seal */
+html[data-theme='ink'] #wordmark { animation: brushWipe 1.6s cubic-bezier(.4, 0, .2, 1) .3s both; }
+html[data-theme='ink'] #wordmark i { background: none; -webkit-text-fill-color: #1d1613; color: #1d1613; filter: none; text-shadow: 0 0 1px #1d1613, .03em .04em .06em #1d161355; animation: logoFloat 7s ease-in-out infinite; animation-delay: calc(var(--k) * -.9s); }
+html[data-theme='ink'] #wordmark .spark { color: #b3261e; text-shadow: none; }
+html[data-theme='ink'] #mark { color: #b3261e; filter: none; }
+@keyframes brushWipe { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -10% -20% 0); } }
+
+/* neon night: glass tubes that hum and flicker */
+html[data-theme='neon'] #wordmark i {
+  background: none; -webkit-text-fill-color: #ffe9fb; color: #ffe9fb; filter: none;
+  text-shadow: 0 0 3px #fff, 0 0 10px #ff4fd8, 0 0 22px #ff4fd8, 0 0 44px #ff4fd8; animation: logoIn .9s both, neonHue 6s ease-in-out infinite; animation-delay: calc(.35s + var(--k) * .08s), calc(var(--k) * -.5s);
+}
+html[data-theme='neon'] #wordmark i:nth-child(2) { animation: logoIn .9s both, neonHue 6s ease-in-out infinite, neonFlick 4.1s linear infinite; animation-delay: .5s, -1s, 1.5s; }
+html[data-theme='neon'] #wordmark i:nth-child(4) { animation: logoIn .9s both, neonHue 6s ease-in-out infinite, neonFlick 5.3s linear infinite; animation-delay: .7s, -2.5s, 3s; }
+@keyframes neonHue { 0%, 100% { text-shadow: 0 0 3px #fff, 0 0 10px #ff4fd8, 0 0 22px #ff4fd8, 0 0 44px #ff4fd8; } 50% { text-shadow: 0 0 3px #fff, 0 0 10px #5ff3ff, 0 0 22px #5ff3ff, 0 0 44px #5ff3ff; } }
+@keyframes neonFlick { 0%, 7%, 9%, 40%, 42%, 100% { opacity: 1; } 8%, 41% { opacity: .25; } 41.5% { opacity: .8; } }
+html[data-theme='neon'] #mark { color: #5ff3ff; }
+
+@media (prefers-reduced-motion: reduce) {
+  #mark, #mark ellipse, #mark .heart, #wordmark, #wordmark i, #wordmark .spark { animation: none !important; }
+  #wordmark i { opacity: 1; }
+}
+@media (max-width: 380px) { #logo { gap: 6px; } }
+#wordmark { font-size: 1.28em; }
+@media (max-width: 520px) { #wordmark { font-size: 1em; } #mark { width: 32px; } }
+@media (max-width: 380px) { header button { width: 36px; height: 36px; margin-left: 3px; } #mark { width: 27px; } #wordmark { font-size: .88em; } #logo { gap: 5px; } }
