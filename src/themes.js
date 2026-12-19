@@ -6,6 +6,7 @@ import * as THREE from 'three';
  */
 const c = (r, g, b) => new THREE.Vector3(r, g, b);
 const ONE = new THREE.Vector3(1, 1, 1);
+const DARK_HALO = new THREE.Vector3(.04, .005, .07);
 export const THEMES = [
   {
     id: 'rose', desc: 'Wine & blush', sw: ['#2a0d1d', '#ff7aa0', '#ffb3c9'], name: 'Midnight Rose', accent: '#ff91b5',
@@ -73,7 +74,7 @@ export const THEMES = [
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(1., .78, .45), emberB: c(1., .55, .6), aurora: 0, bloom: .6, anime: 1, scene: 3, toon: 1, outline: .2, sakura: 0,
-    inkCol: c(1., .93, .80), distCol: c(.08, .0, .06), leafTint: c(.16, .38, .30),
+    inkCol: c(1., .93, .80), distCol: c(.08, .0, .06), leafTint: c(.16, .38, .30), halo: c(1., .93, .8),
   },
   {
     id: 'crimson', desc: 'Red sky, pylons, one figure', sw: ['#a8140f', '#fff0e8', '#1a0008'], name: 'Crimson Sky', accent: '#ff5a3c',
@@ -91,7 +92,7 @@ export const THEMES = [
     gradeCool: c(1., 1., 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(.12, .10, .10), emberB: c(.45, .40, .38), aurora: 0, bloom: 0, anime: 0, toon: 0, outline: 0, sakura: 0,
-    ink: 1, weight: .085, soft: .02, leafTint: c(.20, .24, .20),
+    ink: 1, weight: .085, soft: .02, leafTint: c(.20, .24, .20), halo: c(.96, .92, .82),
   },
   {
     id: 'neon', desc: 'City lights, glass tubes', sw: ['#14062e', '#ff2fb5', '#33f0ff'], name: 'Neon Night', accent: '#ff4fd8',
@@ -119,7 +120,7 @@ export class ThemeController {
     this.vecs = { core: new THREE.Vector3(), rim: new THREE.Vector3(), gradeCool: new THREE.Vector3(), gradeWarm: new THREE.Vector3(),
       bgBase: new THREE.Vector3(), bgCool: new THREE.Vector3(), bgWarm: new THREE.Vector3(), bgGold: new THREE.Vector3(),
       emberA: new THREE.Vector3(), emberB: new THREE.Vector3() };
-    this.aurora = 0; this.bloomMul = 1; this.sw = [0, 0, 0, 0, 0]; this.neon = 0; this.weight = 0; this.soft = 0; this.inkPaper = 0; this.leafTint = new THREE.Vector3(1, 1, 1); this.anime = 0; this.toon = 0; this.outline = 0; this.sakura = 0; this.ink = new THREE.Vector3(.2, .04, .16); this.dist = new THREE.Vector3(.2, .04, .16);
+    this.aurora = 0; this.bloomMul = 1; this.sw = [0, 0, 0, 0, 0]; this.neon = 0; this.weight = 0; this.soft = 0; this.inkPaper = 0; this.leafTint = new THREE.Vector3(1, 1, 1); this.anime = 0; this.toon = 0; this.outline = 0; this.sakura = 0; this.ink = new THREE.Vector3(.2, .04, .16); this.dist = new THREE.Vector3(.2, .04, .16); this.halo = new THREE.Vector3(.04, .005, .07);
     this.apply(THEMES[0], 1);
   }
   get theme() { return THEMES[this.index]; }
@@ -156,7 +157,7 @@ export class ThemeController {
     this.aurora += (t.aurora - this.aurora) * a;
     this.bloomMul += (t.bloom - this.bloomMul) * a;
     this.anime += ((t.anime || 0) - this.anime) * a; this.toon += ((t.toon || 0) - this.toon) * a; this.outline += ((t.outline || 0) - this.outline) * a;
-    this.ink.lerp(t.inkCol || this.ink, a); this.dist.lerp(t.distCol || t.inkCol || this.ink, a);
+    this.ink.lerp(t.inkCol || this.ink, a); this.dist.lerp(t.distCol || t.inkCol || this.ink, a); this.halo.lerp(t.halo || DARK_HALO, a);
     for (let i = 0; i < 5; i++) this.sw[i] += (((t.anime && (t.scene || 0) === i) ? 1 : 0) - this.sw[i]) * a;
     this.neon += ((t.neon || 0) - this.neon) * a; this.weight += ((t.weight || 0) - this.weight) * a; this.soft += ((t.soft || 0) - this.soft) * a;
     this.inkPaper += ((t.ink || 0) - this.inkPaper) * a; this.leafTint.lerp(t.leafTint || ONE, a);
@@ -167,7 +168,7 @@ export class ThemeController {
     b.uBase.value.copy(this.vecs.bgBase); b.uCool.value.copy(this.vecs.bgCool); b.uWarmC.value.copy(this.vecs.bgWarm); b.uGold.value.copy(this.vecs.bgGold);
     b.uAurora.value = this.aurora; b.uAnime.value = this.anime; b.uSA.value.set(this.sw[0], this.sw[1], this.sw[2], this.sw[3]); b.uSB.value = this.sw[4]; b.uInk.value = this.inkPaper; b.uNeon.value = this.neon;
     f.uNeon.value = this.neon; f.uWeight.value = this.weight; f.uSoft.value = this.soft; f.uLeafTint.value.copy(this.leafTint);
-    f.uToon.value = this.toon; f.uOutline.value = this.outline; f.uOutlineCol.value.copy(this.ink); f.uDistCol.value.copy(this.dist);
+    f.uToon.value = this.toon; f.uOutline.value = this.outline; f.uOutlineCol.value.copy(this.ink); f.uDistCol.value.copy(this.dist); f.uHaloCol.value.copy(this.halo);
     d.uEmberA.value.copy(this.vecs.emberA); d.uEmberB.value.copy(this.vecs.emberB);
     this.bloom.strength = this.bloomBase * this.bloomMul;
   }

@@ -200,7 +200,8 @@ precision highp float;
 uniform sampler2D uAtlas;
 uniform vec2 uAtlasSize;
 uniform float uOutline, uToon, uNeon, uWeight, uSoft;
-uniform vec3 uOutlineCol, uDistCol;
+uniform vec3 uOutlineCol, uDistCol, uHaloCol;
+uniform float uHalo;
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vHov;
@@ -214,6 +215,7 @@ void main(){
   float thr = .5 - .075 * vHov - uWeight;
   float aSdf = smoothstep(thr - w, thr + w, sd);
   float t = smoothstep(.85, 2.1, rho);
+  float tc = smoothstep(2.4, 5.5, rho);   // colour/outline fade only when the letters are truly tiny
   float a = mix(aSdf, s.g, t);
   // thin strokes lose a bit of weight when minified: give them a gentle boost so the rose stays luminous
   a = min(1., a * (1. + (1.0 + 1.6 * uToon + 4. * uWeight) * t));
@@ -221,8 +223,8 @@ void main(){
   if (uOutline > 0.) {
     // ink line around every letter (anime): grows the glyph outward by uOutline and fills the rim with ink
     float oa = smoothstep(thr - uOutline - w, thr - uOutline + w, sd);
-    float ink = (1. - t) * oa;
-    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uDistCol, .66), t);
+    float ink = (1. - tc) * oa;
+    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uDistCol, .66), tc);
     a = max(a, ink);
   }
   if (uNeon > 0.) {
@@ -231,6 +233,12 @@ void main(){
     float halo = smoothstep(thr - .32, thr, sd) * (1. - t) * .6;
     c = mix(c * 1.3, vec3(1.), core * .7);
     a = max(a, halo * uNeon);
+  }
+  // legibility halo: a soft contrasting shadow around each letter, so words stay readable on any sky or petal behind them (only when magnified enough to read)
+  {
+    float hz = smoothstep(thr - .42, thr - .02, sd) * (1. - aSdf) * (1. - tc) * uHalo;
+    c = mix(c, uHaloCol, hz / max(a + hz, .001));
+    a = max(a, hz * .92);
   }
   a *= vCol.a;
   if (a < .004) discard;
