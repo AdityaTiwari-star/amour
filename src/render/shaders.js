@@ -59,6 +59,7 @@ varying float vHov;
 uniform vec3 uP[4];
 uniform vec3 uCore, uRim, uGradeCool, uGradeWarm;
 uniform float uToon;
+uniform vec3 uLeafTint;
 vec3 petalPal(float t){
   vec3 a = uP[0], b = uP[1], c = uP[2], d = uP[3];
   return t < .38 ? mix(a,b,t/.38) : t < .72 ? mix(b,c,(t-.38)/.34) : mix(c,d,(t-.72)/.28);
@@ -161,7 +162,7 @@ void main(){
     tone *= mix(.5, 1., expo);
     tone += (lam - .42) * .26;
     tone = mix(tone, floor(tone * 3. + .5) / 3., uToon);
-    col = leafPal(clamp(tone, 0., 1.)) * (1. - .12 * uToon);
+    col = leafPal(clamp(tone, 0., 1.)) * (1. - .22 * uToon) * uLeafTint;
     if (kind > 2.5) alpha *= 1. - smoothstep(.74, 1., u);   // the stem dissolves into the dark
   }
   // glancing view: letters get thin, dim them a little so they don't shimmer
@@ -198,7 +199,7 @@ export const textFragment = /* glsl */ `
 precision highp float;
 uniform sampler2D uAtlas;
 uniform vec2 uAtlasSize;
-uniform float uOutline, uToon;
+uniform float uOutline, uToon, uNeon, uWeight, uSoft;
 uniform vec3 uOutlineCol;
 varying vec2 vUv;
 varying vec4 vCol;
@@ -209,20 +210,27 @@ void main(){
   float rho = max(length(dFdx(px)), length(dFdy(px)));
   vec2 s = texture2D(uAtlas, vUv).rg;
   float sd = s.r;
-  float w = max(fwidth(sd) * .72, .0035);
-  float thr = .5 - .075 * vHov;
+  float w = max(fwidth(sd) * .72, .0035) + uSoft;
+  float thr = .5 - .075 * vHov - uWeight;
   float aSdf = smoothstep(thr - w, thr + w, sd);
   float t = smoothstep(.85, 2.1, rho);
   float a = mix(aSdf, s.g, t);
   // thin strokes lose a bit of weight when minified: give them a gentle boost so the rose stays luminous
-  a = min(1., a * (1. + (1.0 + 1.6 * uToon) * t));
+  a = min(1., a * (1. + (1.0 + 1.6 * uToon + 4. * uWeight) * t));
   vec3 c = vCol.rgb + vHov * vec3(.55, .42, .45);
   if (uOutline > 0.) {
     // ink line around every letter (anime): grows the glyph outward by uOutline and fills the rim with ink
     float oa = smoothstep(thr - uOutline - w, thr - uOutline + w, sd);
     float ink = (1. - t) * oa;
-    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uOutlineCol, .66 * (1. - clamp((c.g - max(c.r, c.b)) * 3., 0., .8))), t);
+    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uOutlineCol, .66), t);
     a = max(a, ink);
+  }
+  if (uNeon > 0.) {
+    // glass tube: a white-hot core down the stroke and a soft coloured halo around it (the bloom pass does the rest)
+    float core = smoothstep(.54, .70, sd) * (1. - t);
+    float halo = smoothstep(thr - .32, thr, sd) * (1. - t) * .6;
+    c = mix(c * 1.3, vec3(1.), core * .7);
+    a = max(a, halo * uNeon);
   }
   a *= vCol.a;
   if (a < .004) discard;

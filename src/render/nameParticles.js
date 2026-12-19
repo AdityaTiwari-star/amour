@@ -17,7 +17,7 @@ export function createNameParticles() {
   geo.setDrawRange(0, 0);
   const material = new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uProg: { value: 0 }, uFade: { value: 0 }, uPx: { value: 1 }, uClock: { value: 0 }, uColor: { value: new THREE.Vector3(1, .75, .85) } },
+    uniforms: { uProg: { value: 0 }, uFade: { value: 0 }, uPx: { value: 1 }, uClock: { value: 0 }, uColor: { value: new THREE.Vector3(1, .75, .85) }, uColor2: { value: new THREE.Vector3(1, .95, .9) } },
     vertexShader: /* glsl */ `
       attribute vec2 aTarget, aStart; attribute float aSeed;
       uniform float uProg, uPx, uClock; varying float vS; varying float vE;
@@ -33,12 +33,12 @@ export function createNameParticles() {
         vS = aSeed; vE = e;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uFade; uniform vec3 uColor; varying float vS; varying float vE;
+      uniform float uFade; uniform vec3 uColor, uColor2; varying float vS; varying float vE;
       void main(){
         float d = length(gl_PointCoord - .5);
         if (d > .5) discard;
         float a = smoothstep(.5, .0, d);
-        vec3 c = mix(uColor, vec3(1., .95, .9), vE * .6);
+        vec3 c = mix(uColor, uColor2, vE * .6);
         gl_FragColor = vec4(c * (1.1 + .5 * vE), a * uFade * (.35 + .65 * smoothstep(0., .25, vE)));
       }`,
   });
@@ -86,5 +86,11 @@ export function createNameParticles() {
     geo.setDrawRange(0, k);
     for (const name of ['aTarget', 'aStart', 'aSeed']) geo.attributes[name].needsUpdate = true;
   }
-  return { object: points, material, setText };
+  /** on a pale paper the sparks must be dark ink, drawn with ordinary blending */
+  function setLight(light) {
+    material.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending;
+    material.uniforms.uColor2.value.set(...(light ? [.08, .06, .06] : [1, .95, .9]));
+    material.needsUpdate = true; points.userData.light = light;
+  }
+  return { object: points, material, setText, setLight, get light() { return !!points.userData.light; } };
 }

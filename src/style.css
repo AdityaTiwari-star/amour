@@ -78,3 +78,21 @@ html[data-look='light'] #tip { background: #fffffff0; color: #4a2042; border-col
 html[data-theme='anime'] #dedication { text-shadow: 0 0 3px #240a2e, 0 0 3px #240a2e, 0 0 12px #240a2e, 0 2px 0 #240a2e; }
 html[data-theme='anime'] footer { color: #f3cfe0; }
 html[data-theme='anime'] header, html[data-theme='anime'] #zoomRead { text-shadow: 0 0 8px #240a2e; }
+
+#seal { position: fixed; z-index: 2; right: max(5vw, 24px); bottom: calc(4vh + env(safe-area-inset-bottom)); width: 54px; height: 54px; pointer-events: none; opacity: 0; mix-blend-mode: multiply; }
+#seal svg { width: 100%; height: 100%; stroke: none; }
+#seal.show { animation: stamp .55s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.9) rotate(-9deg); } 55% { opacity: 1; transform: scale(.94) rotate(-4deg); } 100% { opacity: .93; transform: scale(1) rotate(-5deg); } }
+html[data-theme='ink'] #dedication { color: #1c1410; text-shadow: 0 0 12px #f1e6d0; }
+html[data-theme='ink'] #mark { stroke: #b3261e; }
+
+/* ink wash: black ink on paper, stamped with a red seal */
+html[data-theme='ink'] { --ink: #1d1613; }
+html[data-theme='ink'] #dedication { text-shadow: 0 0 10px #f2e9d6; }
+#seal { position: fixed; z-index: 2; right: 6vw; bottom: 11vh; width: clamp(34px, 5.2vh, 54px); opacity: 0; transform: scale(1.7) rotate(-9deg); pointer-events: none; transition: none; mix-blend-mode: multiply; }
+html[data-theme='ink'] #seal.show { opacity: .92; transform: scale(1) rotate(-6deg); transition: opacity .25s ease-out, transform .35s cubic-bezier(.2, 1.4, .4, 1); }
+/* neon night */
+html[data-theme='neon'] { --ink: #ffd6f6; }
+html[data-theme='neon'] #dedication { text-shadow: 0 0 4px #fff, 0 0 14px #ff4fd8, 0 0 34px #ff4fd8; color: #ffe9fb; }
+html[data-theme='neon'] button { border-color: #33f0ff77; box-shadow: 0 0 10px #33f0ff33, inset 0 0 8px #33f0ff22; }
+html[data-theme='neon'] footer { color: #b99ad6; }

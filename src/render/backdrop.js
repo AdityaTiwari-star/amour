@@ -11,12 +11,12 @@ export function createBackdrop() {
     uniforms: {
       uCenter: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 }, uGlow: { value: 1 }, uWarm: { value: 0 }, uClock: { value: 0 }, uSize: { value: 0.5 },
-      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 }, uAnime: { value: 0 }, uLight: { value: new THREE.Vector3(.5, .5, 0) }, uLightCol: { value: new THREE.Vector3(1, .7, .5) },
+      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 }, uAnime: { value: 0 }, uInk: { value: 0 }, uNeon: { value: 0 }, uLight: { value: new THREE.Vector3(.5, .5, 0) }, uLightCol: { value: new THREE.Vector3(1, .7, .5) },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
-      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora, uAnime; uniform vec3 uBase, uCool, uWarmC, uGold, uLight, uLightCol;
+      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora, uAnime, uInk, uNeon; uniform vec3 uBase, uCool, uWarmC, uGold, uLight, uLightCol;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float vnoise(vec2 p){
         vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -69,9 +69,40 @@ export function createBackdrop() {
           sky = mix(sky, vec3(1., .9, .75), smoothstep(.006, .0, abs(mr - R * 1.09)) * .5 * uGlow);
           col = mix(col, sky, uAnime);
         }
+        // ink wash: cream rice paper with fibres, a pale mist, distant hills and warm-brown edges
+        if (uInk > .001) {
+          float fib = vnoise(vUv * vec2(uAspect, 1.) * vec2(240., 40.)) * .5 + vnoise(vUv * vec2(uAspect, 1.) * 90.) * .5;
+          vec3 paper = vec3(.94, .90, .82) - .045 * fib - .03 * vnoise(vUv * 5.);
+          float mist = vnoise(vec2(vUv.x * 2.2 * uAspect + uClock * .01, vUv.y * 5.)) * smoothstep(.55, .0, vUv.y);
+          paper = mix(paper, vec3(.72, .70, .66), mist * .38);
+          float mt = vUv.y - (.16 + .06 * vnoise(vec2(vUv.x * 4. * uAspect, 1.)) + .05 * sin(vUv.x * 7.));
+          paper = mix(paper, vec3(.50, .49, .47), smoothstep(.0, -.012, mt) * .34 * smoothstep(.0, .06, vUv.y));
+          col = mix(col, paper, uInk);
+        }
+        // neon night city: blue-black sky, a magenta haze on the horizon, a skyline with lit windows, rain, a glowing double ring
+        if (uNeon > .001) {
+          float y = vUv.y;
+          vec3 n = mix(vec3(.010, .006, .030), vec3(.055, .015, .12), smoothstep(.9, .15, y));
+          n += vec3(.55, .08, .42) * exp(-pow((y - .13) * 4.5, 2.)) * .6;
+          float bw = 34., bx = floor(vUv.x * uAspect * bw);
+          float bh = .10 + .17 * hash(vec2(bx, 3.)) + .10 * step(.8, hash(vec2(bx, 9.)));
+          float inB = step(y, bh);
+          vec2 wc = fract(vec2(vUv.x * uAspect * bw, y * 70.));
+          float win = step(.62, hash(vec2(bx, floor(y * 70.)))) * step(.2, wc.x) * step(wc.x, .8) * step(.3, wc.y) * step(wc.y, .8);
+          vec3 wcol = mix(vec3(1., .75, .3), vec3(.2, .9, 1.), step(.7, hash(vec2(bx, 5.))));
+          n = mix(n, vec3(.006, .004, .018) + wcol * win * .55 * (.6 + .4 * sin(uClock + bx)), inB);
+          float rx = vUv.x * uAspect * 260.;
+          float rain = step(.93, hash(vec2(floor(rx), 7.))) * smoothstep(.0, .12, fract(vUv.y * 2.2 + rx * .21 + uClock * (.6 + hash(vec2(floor(rx), 2.)))));
+          n += vec3(.5, .6, 1.) * rain * .03 * smoothstep(.0, .5, y);
+          vec2 md = (vUv - uCenter - vec2(0., .62 * uSize)) * vec2(uAspect, 1.);
+          float mr = length(md), R = .64 * uSize;
+          n += vec3(1., .12, .78) * exp(-pow((mr - R) / .0045, 2.)) * 2.2 * uGlow + vec3(1., .12, .78) * exp(-pow((mr - R) / .035, 2.)) * .12 * uGlow;
+          n += vec3(.1, .95, 1.) * exp(-pow((mr - R * .86) / .003, 2.)) * 1.6 * uGlow;
+          col = mix(col, n, uNeon);
+        }
         // vignette
         float v = length((vUv - .5) * vec2(uAspect * .6, 1.));
-        col *= 1. - smoothstep(.45, 1.05, v) * mix(.6, .42, uAnime);
+        col *= 1. - smoothstep(.45, 1.05, v) * mix(mix(.6, .42, uAnime), .12, uInk);
         col += (hash(gl_FragCoord.xy + fract(uClock)) - .5) / mix(140., 26., uAnime);
         gl_FragColor = vec4(max(col, 0.), 1.);
       }`,

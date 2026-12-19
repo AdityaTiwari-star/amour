@@ -82,6 +82,7 @@ async function boot() {
   const caster = new ShellRaycaster(flower.shellData);
   const nameFx = createNameParticles();
   scene.add(nameFx.object);
+  const sealEl = $('#seal');
   const burst = { k: 99 };   // seconds into a name burst (a replay of the finale after the dedication is edited)
 
   // colour themes (?theme=rose|golden|moon|aurora, remembered between visits, T cycles)
@@ -107,7 +108,7 @@ async function boot() {
 
   // ── state ───────────────────────────────────────────────────────────────
   const state = { t: reduced ? DURATION : 0, playing: !reduced, mode: 'timeline', tour: false, tourIdx: 0, tourClock: 0, idle: 99, heroOffset: 0, spin: 0 };
-  const ui = { nav: $('nav'), toggle: $('#toggle'), reset: $('#reset'), tourBtn: $('#tour'), footer: $('footer'), spans: [...document.querySelectorAll('footer span')], ded: $('#dedication'), zoomRead: $('#zoomRead'), tip: $('#tip') };
+  const ui = { nav: $('nav'), toggle: $('#toggle'), reset: $('#reset'), tourBtn: $('#tour'), footer: $('footer'), spans: [...document.querySelectorAll('footer span')], ded: $('#dedication'), seal: $('#seal'), zoomRead: $('#zoomRead'), tip: $('#tip') };
 
   const mark = $('#mark');
   for (let i = 0; i < 8; i++) mark.innerHTML += `<ellipse cy="-8" rx="5" ry="10" transform="rotate(${45 * i})"/>`;
@@ -524,7 +525,11 @@ async function boot() {
         else if (t < DURATION + 0.01) { prog = Math.min(1, Math.max(0, (t - 16.6) / 2.6)); fade = 1 - smoothstep(19.3, 20.3, t); }
       }
       nu.uProg.value = prog; nu.uFade.value = fade; nu.uPx.value = pixelRatio; nu.uClock.value = clock;
-      nu.uColor.value.copy(themes.vecs.emberA).lerp(_white, 0.35);
+      const lightTheme = !!themes.theme.light && themes.theme.id !== 'anime';
+      if (lightTheme !== nameFx.light) nameFx.setLight(lightTheme);
+      nu.uColor.value.copy(themes.vecs.emberA);
+      if (!lightTheme) nu.uColor.value.lerp(_white, 0.35);
+      ui.seal.classList.toggle('show', themes.theme.id === 'ink' && t >= 19.4);
       ui.ded.style.opacity = domOp;
     }
     ui.ded.classList.toggle('editable', t >= 19.5);
