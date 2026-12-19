@@ -163,6 +163,7 @@ void main(){
     tone += (lam - .42) * .26;
     tone = mix(tone, floor(tone * 3. + .5) / 3., uToon);
     col = leafPal(clamp(tone, 0., 1.)) * (1. - .22 * uToon) * uLeafTint;
+    alpha = min(1., alpha * (1. + .55 * uToon));   // stems and leaves hold their own against bright painted skies
     if (kind > 2.5) alpha *= 1. - smoothstep(.74, 1., u);   // the stem dissolves into the dark
   }
   // glancing view: letters get thin, dim them a little so they don't shimmer
@@ -224,7 +225,7 @@ void main(){
     // ink line around every letter (anime): grows the glyph outward by uOutline and fills the rim with ink
     float oa = smoothstep(thr - uOutline - w, thr - uOutline + w, sd);
     float ink = (1. - tc) * oa;
-    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uDistCol, .66), tc);
+    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uDistCol, .22), tc);
     a = max(a, ink);
   }
   if (uNeon > 0.) {

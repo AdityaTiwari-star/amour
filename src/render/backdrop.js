@@ -449,9 +449,9 @@ export function createBackdrop() {
       // 9 ─ foggy airfield: black and white, searchlights, a waiting plane, two figures in coats
       vec3 sceneNoir(){
         float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
-        float g = mix(.50, .05, smoothstep(.16, .9, y));
+        float g = mix(.30, .03, smoothstep(.16, .9, y));
         float f = vnoise(vec2(p.x * 1.5 - uClock * .14, y * 6.)) * .6 + vnoise(vec2(p.x * 4. - uClock * .24, y * 14.)) * .4;
-        g += f * .24 * exp(-y * 2.2);
+        g += f * .14 * exp(-y * 2.2);
         for (int i = 0; i < 2; i++) {
           float fi = float(i);
           vec2 o = vec2((.10 + .78 * fi) * uAspect, .15);

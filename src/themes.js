@@ -47,7 +47,7 @@ export const THEMES = [
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(1., .55, .72), emberB: c(1., .88, .92), aurora: 0, bloom: 0, anime: 1, toon: 1, outline: .22, sakura: 1,
-    inkCol: c(.16, .015, .12), leafTint: c(.32, .62, .42),
+    inkCol: c(.16, .015, .12), leafTint: c(.10, .55, .24),
   },
   {
     id: 'comet', desc: 'Comet night, two on a ridge', sw: ['#1a1450', '#e8507a', '#ffb27a'], name: 'Comet Night', accent: '#ffb27a',
@@ -83,7 +83,7 @@ export const THEMES = [
     gradeCool: c(1., .96, .96), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(1., .8, .7), emberB: c(1., .4, .3), aurora: 0, bloom: .35, anime: 1, scene: 4, toon: 1, outline: .30, sakura: 0,
-    inkCol: c(.02, .0, .02), leafTint: c(.35, .55, .45),
+    inkCol: c(.02, .0, .02), leafTint: c(.55, 1., .62),
   },
   {
     id: 'bow', desc: 'Golden sunset at sea, a couple at the rail', sw: ['#ff9a4a', '#5a1f55', '#fff0c0'], name: 'Ship’s Bow', accent: '#ffb35c',
@@ -128,7 +128,7 @@ export const THEMES = [
     gradeCool: c(1., 1., 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(1., .95, .85), emberB: c(.8, .8, .85), aurora: 0, bloom: .5, anime: 1, scene: 9, toon: 1, outline: .2, sakura: 0,
-    inkCol: c(.02, .02, .03), distCol: c(.9, .9, .92), leafTint: c(.62, .66, .66),
+    inkCol: c(.02, .02, .03), distCol: c(.9, .9, .92), leafTint: c(.34, .80, .52),
   },
   {
     id: 'ink', desc: 'Brush ink on paper', sw: ['#efe6d2', '#1d1613', '#c2281d'], name: 'Ink Wash', accent: '#b3261e', light: true, normal: true,
