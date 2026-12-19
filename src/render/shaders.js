@@ -147,7 +147,7 @@ void main(){
     tone = .31 + .36 * pow(u, 1.15) + .26 * pow(edge, 2.2);
     tone *= mix(.6, 1., expo);
     tone += (lam - .42) * .30;
-    tone = mix(tone, floor(tone * 4. + .5) / 4., uToon);          // cel-shading: hard bands of tone
+    tone = mix(tone, floor(tone * 3. + .5) / 3., uToon);          // cel-shading: hard bands of tone
     col = petalPal(clamp(tone, 0., 1.));
     // hot heart: the centre of the bloom burns toward amber-pink
     float core = pow(1. - u, 3.2);
@@ -160,8 +160,8 @@ void main(){
     if (kind > 2.5) tone = .28 + .30 * pow(max(dot(Nv, uLightDir), 0.), .8) + .12 * expo;
     tone *= mix(.5, 1., expo);
     tone += (lam - .42) * .26;
-    tone = mix(tone, floor(tone * 4. + .5) / 4., uToon);
-    col = leafPal(clamp(tone, 0., 1.)) * (1. + .3 * uToon);
+    tone = mix(tone, floor(tone * 3. + .5) / 3., uToon);
+    col = leafPal(clamp(tone, 0., 1.)) * (1. - .12 * uToon);
     if (kind > 2.5) alpha *= 1. - smoothstep(.74, 1., u);   // the stem dissolves into the dark
   }
   // glancing view: letters get thin, dim them a little so they don't shimmer
@@ -215,13 +215,13 @@ void main(){
   float t = smoothstep(.85, 2.1, rho);
   float a = mix(aSdf, s.g, t);
   // thin strokes lose a bit of weight when minified: give them a gentle boost so the rose stays luminous
-  a = min(1., a * (1. + (1.0 + .9 * uToon) * t));
+  a = min(1., a * (1. + (1.0 + 1.6 * uToon) * t));
   vec3 c = vCol.rgb + vHov * vec3(.55, .42, .45);
   if (uOutline > 0.) {
     // ink line around every letter (anime): grows the glyph outward by uOutline and fills the rim with ink
     float oa = smoothstep(thr - uOutline - w, thr - uOutline + w, sd);
     float ink = (1. - t) * oa;
-    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uOutlineCol, .58), t);
+    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uOutlineCol, .66 * (1. - clamp((c.g - max(c.r, c.b)) * 3., 0., .8))), t);
     a = max(a, ink);
   }
   a *= vCol.a;

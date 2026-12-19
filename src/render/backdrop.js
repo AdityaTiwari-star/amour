@@ -42,20 +42,37 @@ export function createBackdrop() {
         // the passing lantern lights the air around it
         vec2 ld = (vUv - uLight.xy) * vec2(uAspect, 1.);
         col += uLightCol * exp(-dot(ld, ld) / .045) * .30 * uLight.z;
-        // anime sky: peach horizon rising into lavender and blue, a soft sun behind the rose, drifting clouds
+        // 90s anime dusk: indigo night over a magenta band to a peach horizon, painted clouds, stars, a big pale moon
         if (uAnime > .001) {
           float y = vUv.y;
-          vec3 sky = mix(vec3(1., .92, .82), vec3(.99, .78, .89), smoothstep(0., .5, y));
-          sky = mix(sky, vec3(.50, .64, .97), smoothstep(.45, 1., y));
-          sky += vec3(1., .78, .66) * exp(-r * r * 2.2) * .10 * uGlow;
-          float cl = vnoise(vec2(vUv.x * 3.2 * uAspect * .6 + uClock * .012, y * 7.)) * .65 + vnoise(vec2(vUv.x * 7. + uClock * .02, y * 15.)) * .35;
-          sky = mix(sky, vec3(1.), smoothstep(.56, .8, cl) * smoothstep(.12, .45, y) * .5);
+          vec3 sky = mix(vec3(1., .60, .36), vec3(.95, .30, .48), smoothstep(0., .26, y));
+          sky = mix(sky, vec3(.50, .17, .50), smoothstep(.2, .58, y));
+          sky = mix(sky, vec3(.11, .10, .34), smoothstep(.5, 1., y));
+          // painted clouds: dark violet bodies with a warm lit edge, only in the lower sky
+          float cl = vnoise(vec2(vUv.x * 2.4 * uAspect * .6 + uClock * .008, y * 9.)) * .65 + vnoise(vec2(vUv.x * 6. + uClock * .015, y * 22.)) * .35;
+          float body = smoothstep(.55, .62, cl) * smoothstep(.62, .12, y) * smoothstep(0., .1, y);
+          float edge = smoothstep(.55, .62, cl) - smoothstep(.62, .69, cl);
+          sky = mix(sky, vec3(.26, .09, .33), body * .62);
+          sky += vec3(1., .62, .4) * edge * smoothstep(.55, .1, y) * .5;
+          // stars (cel-style dots) in the upper sky
+          vec2 sp = vUv * vec2(uAspect, 1.) * 70.;
+          float sh = hash(floor(sp));
+          float st = step(.985, sh) * smoothstep(.5, .85, y) * smoothstep(.5, .1, length(fract(sp) - .5)) * (.6 + .4 * sin(uClock * 2. + sh * 90.));
+          sky += vec3(1., .95, .85) * st;
+          // the moon: a flat pale disc with a thin ring and a soft halo, framing the rose head
+          vec2 md = (vUv - uCenter - vec2(0., .62 * uSize)) * vec2(uAspect, 1.);
+          float mr = length(md), R = .64 * uSize;
+          float disc = smoothstep(R, R - .004, mr);
+          vec3 moon = mix(vec3(.98, .80, .62), vec3(1., .90, .76), smoothstep(R, 0., mr));
+          sky = mix(sky, moon, disc * .96 * uGlow);
+          sky += vec3(1., .85, .7) * exp(-max(mr - R, 0.) * 9.) * .22 * uGlow * (1. - disc);
+          sky = mix(sky, vec3(1., .9, .75), smoothstep(.006, .0, abs(mr - R * 1.09)) * .5 * uGlow);
           col = mix(col, sky, uAnime);
         }
         // vignette
         float v = length((vUv - .5) * vec2(uAspect * .6, 1.));
-        col *= 1. - smoothstep(.45, 1.05, v) * mix(.6, .22, uAnime);
-        col += (hash(gl_FragCoord.xy + fract(uClock)) - .5) / 140.;
+        col *= 1. - smoothstep(.45, 1.05, v) * mix(.6, .42, uAnime);
+        col += (hash(gl_FragCoord.xy + fract(uClock)) - .5) / mix(140., 26., uAnime);
         gl_FragColor = vec4(max(col, 0.), 1.);
       }`,
   });

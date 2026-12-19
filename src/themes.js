@@ -39,13 +39,13 @@ export const THEMES = [
     emberA: c(.5, 1., .85), emberB: c(.85, .6, 1.), aurora: 1, bloom: 1.15, anime: 0, toon: 0, outline: 0, sakura: 0,
   },
   {
-    id: 'anime', name: 'Anime', accent: '#e0457f', light: true,
-    petal: [c(.55, .04, .24), c(.90, .22, .47), c(1., .52, .68), c(1., .80, .88)],
-    core: c(1., .72, .52), rim: c(1., .86, .92),
+    id: 'anime', name: '90s Anime', accent: '#ff8fb8',
+    petal: [c(.26, .0, .11), c(.74, .03, .25), c(.95, .26, .42), c(1., .58, .68)],
+    core: c(1., .50, .32), rim: c(1., .78, .84),
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
-    emberA: c(1., .64, .78), emberB: c(1., .86, .92), aurora: 0, bloom: 0, anime: 1, toon: 1, outline: .22, sakura: 1,
-    inkCol: c(.22, .035, .17),
+    emberA: c(1., .55, .72), emberB: c(1., .88, .92), aurora: 0, bloom: 0, anime: 1, toon: 1, outline: .22, sakura: 1,
+    inkCol: c(.16, .015, .12),
   },
 ];
 
@@ -67,6 +67,7 @@ export class ThemeController {
     if (instant) this.apply(this.target, 1);
     document.documentElement.style.setProperty('--accent', this.target.accent);
     document.documentElement.dataset.look = this.target.light ? 'light' : 'dark';
+    document.documentElement.dataset.theme = this.target.id;
     // petals fall instead of embers rising; they need ordinary (not additive) blending on a bright sky
     const blend = this.target.sakura ? THREE.NormalBlending : THREE.AdditiveBlending;
     if (this.dm.blending !== blend) { this.dm.blending = blend; this.dm.needsUpdate = true; }
