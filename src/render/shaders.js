@@ -46,6 +46,11 @@ uniform float uHover;
 uniform float uEps;
 uniform float uFade;
 uniform vec3 uLightDir;
+uniform vec4 uSweep;      // xyz light position, w strength
+uniform float uSweepR;
+uniform vec3 uSweepCol;
+uniform vec4 uRip[3];     // xyz origin, w start time (uClock)
+uniform float uRipScale;
 attribute vec4 oB, oT, oQ, oN, cB, cT, cQ, cN, rect, meta, fl, tim;
 varying vec2 vUv;
 varying vec4 vCol;
@@ -100,9 +105,23 @@ void main(){
   float m = smoothstep(.5, 1., g);
   vec3 V = sway(mix(flV, surfV, m));
 
+  // hover ripples: a ring of lift travels out from where the cursor touched the rose
+  float ring = 0.;
+  for (int ri = 0; ri < 3; ri++) {
+    float age = uClock - uRip[ri].w;
+    if (age > 0. && age < 1.8) {
+      float rd = distance(P, uRip[ri].xyz);
+      float w = .26 * uRipScale;
+      float front = 1.6 * uRipScale * age;
+      float e = (rd - front) / w;
+      ring = max(ring, exp(-e * e) * pow(1. - age / 1.8, 1.4) * smoothstep(0., .08, age));
+    }
+  }
+  V += Nf * ring * .12 * uRipScale * m;
+
   // text petals: now and then a phrase lifts off the finished rose, tumbles down and fades, then grows back
   float fAlpha = 1.;
-  if (fract(seed * 13.7) < .05 && meta.x < .5) {
+  if (fract(seed * 13.7) < .016 && meta.x < .5) {
     float on = smoothstep(19., 20.5, uTime) * uMotion;
     float per = 16. + 14. * fract(seed * 5.3);
     float ph = fract((uClock + seed * 100.) / per);
@@ -148,6 +167,15 @@ void main(){
 
   vec3 fc = hero ? vec3(1., .72, .81) : (kind < .5 ? vec3(1., .58, .74) : vec3(.63, 1., .79));
   float fa = hero ? 1. : (seed > .9 ? .07 + .4 * pow((seed - .9) / .1, 2.) : 0.);   // a sparse, faint drift
+  // lantern sweep: a pool of warm light passes over the rose and the words flare as it goes by
+  if (uSweep.w > .001) {
+    vec3 dl = uSweep.xyz - P;
+    float gl = uSweep.w * exp(-dot(dl, dl) / (uSweepR * uSweepR));
+    float lf = .35 + .65 * max(dot(Nf, normalize(dl)), 0.);
+    col = col * (1. + gl * lf * 1.8) + uSweepCol * gl * lf * .5;
+    alpha = min(1., alpha * (1. + gl * lf * .9));
+  }
+  col = col * (1. + ring * 1.9) + uRim * ring * .5;
   float cm = smoothstep(.2, .95, g);
   // light sweeping over silk: a slow wave makes a scattering of words flare up (HDR → picked up by the bloom)
   float wave = sin(dot(P, vec3(.9, .55, .35)) * 3.1 - uClock * .85 + seed * 6.283);

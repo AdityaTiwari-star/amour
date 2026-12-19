@@ -295,6 +295,7 @@ async function boot() {
     if (hoverReq) return;
     hoverReq = requestAnimationFrame(() => {
       hoverReq = 0;
+      if (lastMove && interactive() && !reduced) rippleAt(lastMove[0], lastMove[1], false);
       if (!lastMove || rig.zoom < 1.5) { setHover(-1); return; }
       const i = pickPhrase(lastMove[0], lastMove[1]);
       setHover(i);
@@ -305,7 +306,21 @@ async function boot() {
     hoverIdx = i; flower.setHover(i);
     canvas.style.cursor = i >= 0 ? 'pointer' : 'default';
   }
+  // hover ripples (ring buffer of 3): spawn where the cursor touches the rose, spaced out in space and time
+  let ripI = 0, ripLast = -9, ripPos = null;
+  function rippleAt(x, y, strong) {
+    const h = pick(x, y);
+    if (!h) { ripPos = null; return; }
+    const now = performance.now() / 1000;
+    const s = clamp(0.55 / Math.pow(rig.zoom, 0.85), 0.03, 0.6);
+    if (!strong && ripPos && (now - ripLast < 0.22 || ripPos.distanceTo(h.point) < s * 0.7)) return;
+    ripPos = h.point; ripLast = now;
+    flower.uniforms.uRip.value[ripI].set(h.point.x, h.point.y, h.point.z, lastClock);
+    flower.uniforms.uRipScale.value = strong ? s * 1.5 : s;
+    ripI = (ripI + 1) % 3;
+  }
   function tapAt(x, y) {
+    if (!reduced) rippleAt(x, y, true);
     const i = pickPhrase(x, y);
     setHover(i);
     clearTimeout(tipTimer);
@@ -427,6 +442,8 @@ async function boot() {
   ui.nav.hidden = false;
 
   const _c = new THREE.Vector3(), _white = new THREE.Vector3(1, 1, 1);
+  let lastClock = 0, finK = 0;
+  const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _z = new THREE.Vector3(), _L = new THREE.Vector3(), _tc = new THREE.Vector3();
   let last = performance.now(), slow = 0, lastStage = -1, lastProgress = -1, lastReadout = '';
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -456,7 +473,30 @@ async function boot() {
     const rise = state.mode === 'timeline' && !reduced ? smoothstep(0, 2.2, t) : 1;
     flower.setFade(rise);
     const clock = reduced ? 0 : now / 1000;
+    lastClock = clock;
     flower.update(t, camera, clock);
+    // lantern sweep: starts as the rose finishes blooming, then returns every 13 s
+    {
+      const fu = flower.uniforms, bu = backdrop.material.uniforms;
+      if (t >= 18.8 && state.playing) finK += dt;
+      const ph = finK % 13, active = !reduced && t >= 18.8 && ph < 5.4;
+      let strength = 0;
+      if (active) {
+        const s = ph / 5.4, ease = s * s * (3 - 2 * s);
+        strength = Math.pow(Math.sin(Math.PI * s), 0.8);
+        camera.matrixWorld.extractBasis(_r, _u, _z);
+        const tgt = rig.cur.t, dist = camera.position.distanceTo(tgt);
+        const halfH = Math.tan((camera.fov * Math.PI) / 360) * dist, halfW = halfH * camera.aspect;
+        _tc.copy(camera.position).sub(tgt).normalize();
+        _L.copy(tgt).addScaledVector(_r, (-1.2 + 2.4 * ease) * halfW).addScaledVector(_u, (-0.02 + 0.2 * Math.sin(s * Math.PI + 0.4)) * halfH).addScaledVector(_tc, 0.3 * halfH + 0.3);
+        fu.uSweep.value.set(_L.x, _L.y, _L.z, strength);
+        fu.uSweepR.value = halfH * 0.34;
+        fu.uSweepCol.value.copy(themes.vecs.core);
+        _L.project(camera);
+        bu.uLight.value.set(_L.x * 0.5 + 0.5, _L.y * 0.5 + 0.5, strength);
+        bu.uLightCol.value.copy(themes.vecs.core);
+      } else { fu.uSweep.value.w = 0; bu.uLight.value.z = 0; }
+    }
     dust.material.uniforms.uTime.value = clock;
     {
       const u = backdrop.material.uniforms;
@@ -510,6 +550,7 @@ async function boot() {
   // test / debugging hook (also handy in the console): window.amour.setTime(10)
   window.amour = {
     layout, atlas, garden, rig, state, quality,
+    setSweep(k) { finK = k; },
     themes, setTheme(id) { themes.set(THEMES.findIndex((x) => x.id === id), true); },
     setTime(t) { state.t = t; state.playing = false; syncToggle(); if (state.mode === 'timeline') applyTimelineCamera(); },
     freeCam(p) { state.mode = 'free'; state.playing = false; rig.setPose({ az: p.az, el: p.el, dist: rig.baseDist / p.zoom, t: new THREE.Vector3(...p.target) }); syncToggle(); },

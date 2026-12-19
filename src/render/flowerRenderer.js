@@ -31,6 +31,8 @@ export class FlowerRenderer {
       uTime: { value: 0 },
       uClock: { value: 0 },
       uMotion: { value: 1 },
+      uSweep: { value: new THREE.Vector4(0, 0, 0, 0) }, uSweepR: { value: 0.5 }, uSweepCol: { value: new THREE.Vector3(1, .7, .5) },
+      uRip: { value: [new THREE.Vector4(0, 0, 0, -99), new THREE.Vector4(0, 0, 0, -99), new THREE.Vector4(0, 0, 0, -99)] }, uRipScale: { value: 0.3 },
       uP: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
       uCore: { value: new THREE.Vector3(1, .66, .46) }, uRim: { value: new THREE.Vector3(1, .62, .74) },
       uGradeCool: { value: new THREE.Vector3(.72, .84, 1.12) }, uGradeWarm: { value: new THREE.Vector3(1, 1, 1) },

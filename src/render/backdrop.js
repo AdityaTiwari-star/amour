@@ -11,12 +11,12 @@ export function createBackdrop() {
     uniforms: {
       uCenter: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 }, uGlow: { value: 1 }, uWarm: { value: 0 }, uClock: { value: 0 }, uSize: { value: 0.5 },
-      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 },
+      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 }, uLight: { value: new THREE.Vector3(.5, .5, 0) }, uLightCol: { value: new THREE.Vector3(1, .7, .5) },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
-      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora; uniform vec3 uBase, uCool, uWarmC, uGold;
+      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora; uniform vec3 uBase, uCool, uWarmC, uGold, uLight, uLightCol;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
         vec2 d = (vUv - uCenter) * vec2(uAspect, 1.);
@@ -35,6 +35,9 @@ export function createBackdrop() {
         // pool of light beneath the flower
         vec2 f = (vUv - uCenter - vec2(0., -.30 * uSize / 0.5 * .5)) * vec2(uAspect, 1.);
         col += warm * exp(-(f.x * f.x * 5. + f.y * f.y * 70.) / (uSize * uSize)) * .20 * uGlow * uWarm;
+        // the passing lantern lights the air around it
+        vec2 ld = (vUv - uLight.xy) * vec2(uAspect, 1.);
+        col += uLightCol * exp(-dot(ld, ld) / .045) * .30 * uLight.z;
         // vignette
         float v = length((vUv - .5) * vec2(uAspect * .6, 1.));
         col *= 1. - smoothstep(.45, 1.05, v) * .6;
