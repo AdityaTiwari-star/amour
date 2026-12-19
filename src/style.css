@@ -46,11 +46,6 @@ footer .active:before { background: #ffacc9; box-shadow: 0 0 12px #ff609c; borde
   background: #1b0a14e6; border: 1px solid #ffc0d550; color: #ffd9e6; font: 13px Arial, sans-serif; letter-spacing: .04em; white-space: nowrap; transition: opacity .25s;
 }
 #tip.on { opacity: 1; }
-#loader { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #07050b; transition: opacity 1s; }
-#loader.gone { opacity: 0; pointer-events: none; }
-#loader div { text-align: center; font-size: 22px; color: #e9b6c9; }
-#loader i { display: block; width: 180px; height: 1px; margin: 16px auto 0; background: #4a2a3a; }
-#loader b { display: block; height: 1px; width: 0; background: #ffa2c2; transition: width .2s; }
 .fallback { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 8vw; font-size: 24px; z-index: 6; background: #07050b; }
 @media (max-height: 550px) { header { top: 8px; } footer { bottom: 2vh; } }
 @media (max-width: 380px) { header { font-size: 24px; gap: 4px; } button { margin-left: 0; } }

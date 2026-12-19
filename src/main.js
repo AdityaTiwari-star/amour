@@ -45,7 +45,7 @@ async function boot() {
   renderer.setPixelRatio(pixelRatio);
 
   const bar = $('#loader b');
-  const progress = (f) => { bar.style.width = `${Math.round(f * 100)}%`; };
+  const progress = (f) => { bar.style.transform = `scaleX(${f})`; };
   await loadUiFont();
 
   // 1 ─ typography atlas (browser-shaped text → SDF + coverage)

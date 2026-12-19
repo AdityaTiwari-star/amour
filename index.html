@@ -16,6 +16,37 @@
     <meta name="twitter:image" content="https://adityatiwari-star.github.io/amour/og.png" />
     <link rel="icon" href="data:," />
     <title>Amour — A flower in words</title>
+    <!-- the loading screen is styled here so it paints before any script arrives; it animates only transform and
+         opacity, which keep moving while the letters are being built on the main thread -->
+    <style>
+      body { background: #07050b; margin: 0; }
+      #loader { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #ffe9d2;
+        font-family: 'Cormorant Garamond', Georgia, serif; background: radial-gradient(ellipse 80% 55% at 50% 100%, #7c3a6e 0%, #3a1c58 45%, transparent 100%), linear-gradient(#0b0a26, #1d1347);
+        transition: opacity 1s ease, transform 1.2s ease; }
+      #loader.gone { opacity: 0; transform: scale(1.05); pointer-events: none; }
+      #loader::before { content: ''; position: absolute; top: 0; left: 0; width: 2px; height: 2px; border-radius: 50%; color: #fff; animation: ldTwinkle 3.2s ease-in-out infinite alternate;
+        box-shadow: 8vw 12vh, 19vw 31vh, 27vw 8vh, 36vw 19vh, 44vw 6vh, 58vw 14vh, 66vw 28vh, 73vw 9vh, 84vw 22vh, 92vw 38vh, 12vw 52vh, 88vw 61vh, 6vw 74vh, 79vw 79vh, 23vw 86vh, 95vw 8vh; }
+      #loader .bloom { position: relative; width: min(190px, 44vw); aspect-ratio: 1; }
+      #loader .bloom svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke-width: .7; animation: ldOpen 1.3s cubic-bezier(.2, .8, .2, 1) both, ldTurn 26s linear infinite; }
+      #loader .r1 { fill: #ff7a9a26; stroke: #ff9ab4aa; }
+      #loader .r2 { fill: #ff9a7a33; stroke: #ffc0a8cc; animation-delay: .18s, 0s !important; animation-direction: normal, reverse !important; }
+      #loader .r3 { fill: #ffd2a044; stroke: #ffe3bd; animation-delay: .36s, 0s !important; animation-duration: 1.3s, 18s !important; }
+      #loader .bloom u { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff3da; box-shadow: 0 0 18px 7px #ffb06999; animation: ldTwinkle 1.6s ease-in-out infinite alternate; }
+      #loader .words { position: relative; width: 90vw; height: 84px; margin-top: 30px; text-align: center; }
+      #loader p { position: absolute; inset: 0; margin: 0; opacity: 0; animation: ldWord 12s calc(var(--k) * 1.5s) ease-in-out infinite; }
+      #loader p:first-child { animation-delay: -.3s; }
+      #loader q { display: block; quotes: none; font-style: italic; font-size: clamp(27px, 7vw, 36px); line-height: 1.35; text-shadow: 0 0 24px #ff8a5c88; }
+      #loader small, #loader span { font: 11px Arial, sans-serif; letter-spacing: .28em; text-transform: uppercase; }
+      #loader small { color: #ffb069; }
+      #loader i { width: min(240px, 60vw); height: 2px; margin: 26px 0 14px; background: #ffffff1f; border-radius: 2px; }
+      #loader b { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, #ff7a9a, #ffd2a0); box-shadow: 0 0 10px #ff9a8a; transition: transform .35s ease-out; }
+      #loader span { opacity: .6; }
+      @keyframes ldOpen { from { opacity: 0; scale: .25; } to { opacity: 1; scale: 1; } }
+      @keyframes ldTurn { to { transform: rotate(360deg); } }
+      @keyframes ldTwinkle { from { opacity: .35; } to { opacity: 1; } }
+      @keyframes ldWord { 0% { opacity: 0; transform: translateY(12px); } 3%, 11% { opacity: 1; transform: none; } 13.5%, 100% { opacity: 0; transform: translateY(-12px); } }
+      @media (prefers-reduced-motion: reduce) { #loader *, #loader::before { animation: none !important; } #loader p:first-child { opacity: 1; } }
+    </style>
   </head>
   <body>
     <header>
@@ -53,7 +84,12 @@
     <div id="looks" role="menu" aria-label="Choose a look" hidden></div>
     <div id="lookHint" hidden>16 looks to try — tap the palette</div>
     <div id="themeName" aria-live="polite"></div>
-    <div id="loader"><div><span>Weaving 117 languages…</span><i><b></b></i></div></div>
+    <div id="loader" role="status" aria-label="Weaving I love you in 117 languages">
+      <div class="bloom" aria-hidden="true"><svg class="r1" viewBox="-50 -50 100 100"><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(0)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(45)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(90)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(135)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(180)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(225)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(270)"/><path d="M0-4C-17-13-20-38 0-46C20-38 17-13 0-4Z" transform="rotate(315)"/></svg><svg class="r2" viewBox="-50 -50 100 100"><path d="M0-2C-13-8-15-27 0-33C15-27 13-8 0-2Z" transform="rotate(30)"/><path d="M0-2C-13-8-15-27 0-33C15-27 13-8 0-2Z" transform="rotate(90)"/><path d="M0-2C-13-8-15-27 0-33C15-27 13-8 0-2Z" transform="rotate(150)"/><path d="M0-2C-13-8-15-27 0-33C15-27 13-8 0-2Z" transform="rotate(210)"/><path d="M0-2C-13-8-15-27 0-33C15-27 13-8 0-2Z" transform="rotate(270)"/><path d="M0-2C-13-8-15-27 0-33C15-27 13-8 0-2Z" transform="rotate(330)"/></svg><svg class="r3" viewBox="-50 -50 100 100"><path d="M0 0C-9-5-10-18 0-21C10-18 9-5 0 0Z" transform="rotate(12)"/><path d="M0 0C-9-5-10-18 0-21C10-18 9-5 0 0Z" transform="rotate(84)"/><path d="M0 0C-9-5-10-18 0-21C10-18 9-5 0 0Z" transform="rotate(156)"/><path d="M0 0C-9-5-10-18 0-21C10-18 9-5 0 0Z" transform="rotate(228)"/><path d="M0 0C-9-5-10-18 0-21C10-18 9-5 0 0Z" transform="rotate(300)"/></svg><u></u></div>
+      <div class="words" aria-hidden="true"><p style="--k:0"><q lang="en">I love you</q><small>English</small></p><p style="--k:1"><q lang="fr">Je t’aime</q><small>French</small></p><p style="--k:2"><q lang="hi">मैं तुमसे प्यार करता हूँ</q><small>Hindi</small></p><p style="--k:3"><q lang="es">Te amo</q><small>Spanish</small></p><p style="--k:4"><q lang="ja">愛してる</q><small>Japanese</small></p><p style="--k:5"><q lang="it">Ti amo</q><small>Italian</small></p><p style="--k:6"><q lang="ko">사랑해</q><small>Korean</small></p><p style="--k:7"><q lang="ar" dir="rtl">أحبك</q><small>Arabic</small></p></div>
+      <i aria-hidden="true"><b></b></i>
+      <span aria-hidden="true">Weaving 117 languages</span>
+    </div>
     <footer>
       <div></div>
       <span>Drift</span><span>Gather</span><span>Bloom</span><span>Reveal</span>
