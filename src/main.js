@@ -17,6 +17,7 @@ import { createNameParticles } from './render/nameParticles.js';
 import { createParticles } from './render/particles.js';
 import { CameraRig, MAX_ZOOM, FRAME, HOME_EL } from './interaction/cameraRig.js';
 import { initShare, drawCaption } from './share.js';
+import { QUOTES } from './data/quotes.js';
 import { DURATION, STAGES, timelinePose, stageIndex, stageProgress } from './timeline.js';
 
 const $ = (s) => document.querySelector(s);
@@ -596,6 +597,26 @@ async function boot() {
     $('span', fromEl).textContent = received.from ? `— ${received.from}` : '';
     document.title = received.from ? `A rose from ${received.from} — Amour` : 'A rose for you — Amour';
   }
+  // literature: one line at a time, after the bloom; tap for the next
+  const quoteEl = $('#quote'), qText = $('blockquote', quoteEl), qBy = $('figcaption', quoteEl);
+  let qi = Math.floor(Math.random() * QUOTES.length), qClock = 0, qShown = false, qSwap = 0;
+  function showQuote(i) {
+    const [q, who, work] = QUOTES[i];
+    qText.textContent = `“${q}”`; qBy.textContent = `${who} · ${work}`;
+  }
+  showQuote(qi);
+  function nextQuote() {
+    quoteEl.classList.remove('show'); qClock = 0; qSwap = setTimeout(() => { qi = (qi + 1) % QUOTES.length; showQuote(qi); qShown = false; }, 1100);
+  }
+  quoteEl.addEventListener('click', () => { clearTimeout(qSwap); nextQuote(); });
+  function quoteUi(dt, t) {
+    const ok = t >= 20 - 0.01 && !rec && rig.zoom < 1.25 && !state.tour && !document.querySelector('#share:not([hidden])');
+    quoteEl.classList.toggle('hide', !ok);
+    if (!ok) { quoteEl.classList.remove('show'); qShown = false; return; }
+    if (!qShown) { quoteEl.classList.add('show'); qShown = true; qClock = 0; }
+    qClock += dt;
+    if (qClock > 11) nextQuote();
+  }
   function giftUi(t) {
     greetEl.style.opacity = state.mode === 'timeline' && !rec ? smoothstep(0.6, 1.8, t) * (1 - smoothstep(4.2, 5.6, t)) : 0;
     const show = t >= 19.8 && !rec;
@@ -729,6 +750,7 @@ async function boot() {
     }
     if (rec) recFrame(dt, lastDomOp);
     if (isGift) giftUi(t, lastDomOp);
+    quoteUi(dt, t);
     ui.ded.classList.toggle('editable', t >= 19.5);
     const z = rig.zoom;
     const read = z > 1.05 ? `×${z < 10 ? z.toFixed(1) : Math.round(z)}` : '';

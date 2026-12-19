@@ -198,3 +198,17 @@ html[data-look='light'] #greet, html[data-look='light'] #fromLine { color: #3a18
 html[data-group='anime'] #greet, html[data-group='anime'] #fromLine { text-shadow: 0 0 3px #240a2e, 0 0 3px #240a2e, 0 0 12px #240a2e; }
 
 body.gift #dedication { bottom: calc(15% + env(safe-area-inset-bottom)); }
+
+/* a line of literature drifts in once the rose has bloomed */
+#quote { position: fixed; z-index: 2; left: 50%; top: clamp(78px, 14vh, 150px); transform: translateX(-50%); width: min(86vw, 560px); margin: 0; text-align: center; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; cursor: pointer; }
+#quote.show { opacity: .94; pointer-events: auto; }
+#quote.hide { opacity: 0; pointer-events: none; }
+#quote blockquote { margin: 0; font: italic 400 clamp(16px, 2.4vh + .6vw, 24px)/1.4 Georgia, "Times New Roman", serif; color: #ffe6ef; text-shadow: 0 0 18px color-mix(in srgb, var(--accent, #fe5689) 55%, transparent), 0 1px 6px #0009; }
+#quote figcaption { margin-top: 8px; font: 11px Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #e3b6c8; text-shadow: 0 1px 6px #000a; }
+html[data-look='light'] #quote blockquote { color: #3a1830; text-shadow: 0 0 14px #fff, 0 0 3px #fff; }
+html[data-look='light'] #quote figcaption { color: #7a4a6e; text-shadow: 0 0 8px #fff; }
+html[data-group='anime'] #quote blockquote, html[data-group='anime'] #quote figcaption { color: #fff3f8; text-shadow: 0 0 3px #240a2e, 0 0 3px #240a2e, 0 0 12px #240a2e; }
+body.gift #quote { top: clamp(120px, 20vh, 190px); }
+@media (min-aspect-ratio: 5/4) {
+  #quote, body.gift #quote { left: max(4vw, 24px); top: 50%; transform: translateY(-50%); width: min(25vw, 340px); text-align: left; }
+}
