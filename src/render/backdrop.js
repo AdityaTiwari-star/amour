@@ -194,9 +194,10 @@ export function createBackdrop() {
           col = mix(col, vec3(.03, .025, .07), roof * (k == 0 ? 1. : .5));
         }
         col = mix(col, vec3(.10, .06, .18), flock(p, .70, -.016, .3, .013) * .75);
-        if (y < hz) col += vec3(1., .92, .75) * pow(hash(floor(vec2(p.x * 260., y * 190.)) + floor(uClock * 2.5)), 170.) * (hz - y) * 60.;
+        if (y < hz) col += vec3(1., .92, .75) * smoothstep(.996, 1., hash(floor(vec2(p.x * 120., y * 90.)) + floor(uClock * 2.2))) * (hz - y) * 55.;
         // lanterns on posts standing in the water
         for (int i = 0; i < 6; i++) {
+          if (abs(y - hz - .07) > .12) break;
           float fi = float(i);
           float px = (.12 + fi * .16 + .02 * hash(vec2(fi, 4.))) * uAspect;
           float ph = .06 + .018 * fi * .0;
@@ -220,7 +221,8 @@ export function createBackdrop() {
         sky += vec3(1., .75, .5) * exp(-length((p - vec2(.7 * uAspect, .3)) * vec2(.6, 1.)) * 3.2) * .22;
         sky *= .93 + .07 * sin(uClock * .8);
         sky = mix(sky, vec3(.04, .0, .03), flock(p, .50, .020, .2, .011) * .9);
-        sky += vec3(1., .6, .3) * pow(hash(floor(vec2(p.x * 90., (p.y - uClock * .03) * 90.))), 40.) * smoothstep(.1, .35, y) * 6.;
+        vec2 eg = vec2(p.x * 70., (p.y - uClock * .03) * 70.);
+        sky += vec3(1., .6, .3) * step(.9965, hash(floor(eg))) * smoothstep(.28, .0, length(fract(eg) - .5)) * smoothstep(.1, .35, y) * 1.8;
         vec3 col = sky;
         float sk = .10 + .09 * step(.55, hash(vec2(floor(p.x * 26.), 1.))) + .05 * hash(vec2(floor(p.x * 26.), 6.)) + .03 * sin(p.x * 3.);
         col = mix(col, vec3(.02, .0, .02), smoothstep(.003, -.003, y - sk));
@@ -335,11 +337,35 @@ export function createBackdrop() {
         // vignette
         float v = length((vUv - .5) * vec2(uAspect * .6, 1.));
         col *= 1. - smoothstep(.45, 1.05, v) * mix(mix(.6, .42, uAnime), .12, uInk);
-        col += (hash(gl_FragCoord.xy + fract(uClock)) - .5) / mix(140., 60., uAnime);
         gl_FragColor = vec4(max(col, 0.), 1.);
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-  mesh.frustumCulled = false; mesh.renderOrder = -10;
-  return { object: mesh, material };
+  // The sky is smooth, so it is painted into a smaller buffer (about a quarter of the pixels) and stretched up;
+  // film grain is added afterwards at full resolution. This is what keeps the busy scenes fluid on weaker GPUs.
+  const skyScene = new THREE.Scene();
+  const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  skyMesh.frustumCulled = false; skyScene.add(skyMesh);
+  const skyCam = new THREE.Camera();
+  const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const copy = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: { uTex: { value: rt.texture }, uGrain: { value: 1 / 140 }, uClock: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }`,
+    fragmentShader: `
+      precision highp float; varying vec2 vUv; uniform sampler2D uTex; uniform float uGrain, uClock;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){ vec3 c = texture2D(uTex, vUv).rgb; c += (hash(gl_FragCoord.xy + fract(uClock)) - .5) * uGrain; gl_FragColor = vec4(max(c, 0.), 1.); }`,
+  });
+  const object = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copy);
+  object.frustumCulled = false; object.renderOrder = -10;
+  const size = new THREE.Vector2();
+  function render(renderer) {
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt); renderer.render(skyScene, skyCam); renderer.setRenderTarget(prev);
+  }
+  function resize(renderer, scale) {
+    renderer.getDrawingBufferSize(size);
+    rt.setSize(Math.max(2, Math.round(size.x * scale)), Math.max(2, Math.round(size.y * scale)));
+  }
+  return { object, material, copy, render, resize };
 }

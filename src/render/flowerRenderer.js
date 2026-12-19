@@ -32,7 +32,7 @@ export class FlowerRenderer {
       uClock: { value: 0 },
       uMotion: { value: 1 },
       uNeon: { value: 0 }, uWeight: { value: 0 }, uSoft: { value: 0 }, uLeafTint: { value: new THREE.Vector3(1, 1, 1) },
-      uToon: { value: 0 }, uOutline: { value: 0 }, uOutlineCol: { value: new THREE.Vector3(.2, .04, .16) },
+      uToon: { value: 0 }, uOutline: { value: 0 }, uOutlineCol: { value: new THREE.Vector3(.2, .04, .16) }, uDistCol: { value: new THREE.Vector3(.2, .04, .16) },
       uSweep: { value: new THREE.Vector4(0, 0, 0, 0) }, uSweepR: { value: 0.5 }, uSweepCol: { value: new THREE.Vector3(1, .7, .5) },
       uRip: { value: [new THREE.Vector4(0, 0, 0, -99), new THREE.Vector4(0, 0, 0, -99), new THREE.Vector4(0, 0, 0, -99)] }, uRipScale: { value: 0.3 },
       uP: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },

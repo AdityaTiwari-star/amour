@@ -50,12 +50,12 @@ export const THEMES = [
   },
   {
     id: 'comet', desc: 'Comet night, two on a ridge', sw: ['#1a1450', '#e8507a', '#ffb27a'], name: 'Comet Night', accent: '#ffb27a',
-    petal: [c(.62, .16, .30), c(1., .45, .40), c(1., .72, .52), c(1., .93, .78)],
+    petal: [c(.95, .50, .38), c(1., .74, .52), c(1., .90, .68), c(1., .98, .88)],
     core: c(1., .70, .42), rim: c(1., .85, .8),
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(1., .66, .4), emberB: c(.55, .75, 1.), aurora: 0, bloom: .8, anime: 1, scene: 1, toon: 1, outline: .2, sakura: 0,
-    inkCol: c(.05, .02, .14), leafTint: c(.55, 1., .8),
+    inkCol: c(.04, .02, .16), distCol: c(1., .90, .70), leafTint: c(.7, 1., .85),
   },
   {
     id: 'crossing', desc: 'Spring crossing, falling petals', sw: ['#8fc2f7', '#d42a66', '#ffc6dc'], name: 'Sakura Crossing', accent: '#d9366f', light: true,
@@ -68,12 +68,12 @@ export const THEMES = [
   },
   {
     id: 'train', desc: 'A lone train across still water', sw: ['#e77a5a', '#d62f55', '#ffd6a0'], name: 'Spirit Train', accent: '#ffb069',
-    petal: [c(.14, .0, .08), c(.48, .02, .18), c(.80, .12, .28), c(1., .40, .40)],
+    petal: [c(.10, .0, .07), c(.34, .0, .14), c(.62, .05, .22), c(.86, .16, .30)],
     core: c(1., .76, .40), rim: c(1., .85, .7),
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
     emberA: c(1., .78, .45), emberB: c(1., .55, .6), aurora: 0, bloom: .6, anime: 1, scene: 3, toon: 1, outline: .2, sakura: 0,
-    inkCol: c(.06, .02, .10), leafTint: c(.40, .90, .75),
+    inkCol: c(1., .93, .80), distCol: c(.08, .0, .06), leafTint: c(.16, .38, .30),
   },
   {
     id: 'crimson', desc: 'Red sky, pylons, one figure', sw: ['#a8140f', '#fff0e8', '#1a0008'], name: 'Crimson Sky', accent: '#ff5a3c',
@@ -119,7 +119,7 @@ export class ThemeController {
     this.vecs = { core: new THREE.Vector3(), rim: new THREE.Vector3(), gradeCool: new THREE.Vector3(), gradeWarm: new THREE.Vector3(),
       bgBase: new THREE.Vector3(), bgCool: new THREE.Vector3(), bgWarm: new THREE.Vector3(), bgGold: new THREE.Vector3(),
       emberA: new THREE.Vector3(), emberB: new THREE.Vector3() };
-    this.aurora = 0; this.bloomMul = 1; this.sw = [0, 0, 0, 0, 0]; this.neon = 0; this.weight = 0; this.soft = 0; this.inkPaper = 0; this.leafTint = new THREE.Vector3(1, 1, 1); this.anime = 0; this.toon = 0; this.outline = 0; this.sakura = 0; this.ink = new THREE.Vector3(.2, .04, .16);
+    this.aurora = 0; this.bloomMul = 1; this.sw = [0, 0, 0, 0, 0]; this.neon = 0; this.weight = 0; this.soft = 0; this.inkPaper = 0; this.leafTint = new THREE.Vector3(1, 1, 1); this.anime = 0; this.toon = 0; this.outline = 0; this.sakura = 0; this.ink = new THREE.Vector3(.2, .04, .16); this.dist = new THREE.Vector3(.2, .04, .16);
     this.apply(THEMES[0], 1);
   }
   get theme() { return THEMES[this.index]; }
@@ -156,7 +156,7 @@ export class ThemeController {
     this.aurora += (t.aurora - this.aurora) * a;
     this.bloomMul += (t.bloom - this.bloomMul) * a;
     this.anime += ((t.anime || 0) - this.anime) * a; this.toon += ((t.toon || 0) - this.toon) * a; this.outline += ((t.outline || 0) - this.outline) * a;
-    this.ink.lerp(t.inkCol || this.ink, a);
+    this.ink.lerp(t.inkCol || this.ink, a); this.dist.lerp(t.distCol || t.inkCol || this.ink, a);
     for (let i = 0; i < 5; i++) this.sw[i] += (((t.anime && (t.scene || 0) === i) ? 1 : 0) - this.sw[i]) * a;
     this.neon += ((t.neon || 0) - this.neon) * a; this.weight += ((t.weight || 0) - this.weight) * a; this.soft += ((t.soft || 0) - this.soft) * a;
     this.inkPaper += ((t.ink || 0) - this.inkPaper) * a; this.leafTint.lerp(t.leafTint || ONE, a);
@@ -167,7 +167,7 @@ export class ThemeController {
     b.uBase.value.copy(this.vecs.bgBase); b.uCool.value.copy(this.vecs.bgCool); b.uWarmC.value.copy(this.vecs.bgWarm); b.uGold.value.copy(this.vecs.bgGold);
     b.uAurora.value = this.aurora; b.uAnime.value = this.anime; b.uSA.value.set(this.sw[0], this.sw[1], this.sw[2], this.sw[3]); b.uSB.value = this.sw[4]; b.uInk.value = this.inkPaper; b.uNeon.value = this.neon;
     f.uNeon.value = this.neon; f.uWeight.value = this.weight; f.uSoft.value = this.soft; f.uLeafTint.value.copy(this.leafTint);
-    f.uToon.value = this.toon; f.uOutline.value = this.outline; f.uOutlineCol.value.copy(this.ink);
+    f.uToon.value = this.toon; f.uOutline.value = this.outline; f.uOutlineCol.value.copy(this.ink); f.uDistCol.value.copy(this.dist);
     d.uEmberA.value.copy(this.vecs.emberA); d.uEmberB.value.copy(this.vecs.emberB);
     this.bloom.strength = this.bloomBase * this.bloomMul;
   }

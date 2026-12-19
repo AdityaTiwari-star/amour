@@ -76,7 +76,8 @@ async function boot() {
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), coarse ? 0.38 : 0.5, 0.65, 0.62);
   composer.addPass(bloom);
   const BLOOM_BASE = coarse ? 0.38 : 0.5;
-  const draw = () => (bloomOn ? composer.render() : renderer.render(scene, camera));
+  const draw = () => { backdrop.render(renderer); if (bloomOn) composer.render(); else renderer.render(scene, camera); };
+  let bgScale = 0.5;
   const dust = createParticles(coarse ? 120 : 260, reduced);
   scene.add(dust.object);
   const caster = new ShellRaycaster(flower.shellData);
@@ -162,7 +163,7 @@ async function boot() {
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
-    composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight);
+    composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight); backdrop.resize(renderer, bgScale);
     backdrop.material.uniforms.uAspect.value = innerWidth / innerHeight;
     rig.resize(innerWidth / innerHeight);
     dust.material.uniforms.uScale.value = pixelRatio;
@@ -419,7 +420,7 @@ async function boot() {
     const scale = Math.min(3, 4096 / Math.max(w0, h0), maxTex / Math.max(w0, h0));
     const W = Math.round(w0 * scale), H = Math.round(h0 * scale);
     renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    composer.setPixelRatio(1); composer.setSize(W, H);
+    composer.setPixelRatio(1); composer.setSize(W, H); backdrop.resize(renderer, 0.75);
     draw();
     const out = document.createElement('canvas'); out.width = W; out.height = H;
     const c = out.getContext('2d');
@@ -487,16 +488,17 @@ async function boot() {
 
   const _c = new THREE.Vector3(), _white = new THREE.Vector3(1, 1, 1);
   const QUALITY_LEVELS = [
-    { pr: Math.min(devicePixelRatio, coarse ? 1.75 : 2), bloom: true },
-    { pr: Math.min(devicePixelRatio, 1.5), bloom: true },
-    { pr: 1, bloom: true },
-    { pr: 1, bloom: false },
+    { pr: Math.min(devicePixelRatio, coarse ? 1.75 : 2), bloom: true, bg: 0.5 },
+    { pr: Math.min(devicePixelRatio, 1.5), bloom: true, bg: 0.42 },
+    { pr: 1, bloom: true, bg: 0.36 },
+    { pr: 1, bloom: false, bg: 0.3 },
   ];
   const wantBloom = bloomOn;
   let qLevel = 0, qMin = 0, qCool = 4, frameMs = 16, lastRaw = performance.now();
   function applyQuality() {
     const q = QUALITY_LEVELS[qLevel];
     bloomOn = wantBloom && q.bloom;
+    if (Math.abs(q.bg - bgScale) > 0.01) { bgScale = q.bg; backdrop.resize(renderer, bgScale); }
     if (Math.abs(q.pr - pixelRatio) > 0.01) { pixelRatio = q.pr; renderer.setPixelRatio(pixelRatio); resize(); }
   }
   let lastClock = 0, finK = 0;
@@ -563,6 +565,7 @@ async function boot() {
       u.uGlow.value = (1 / (1 + 0.28 * Math.max(0, rig.zoom - 1) ** 1.2)) * (state.mode === 'timeline' && !reduced ? smoothstep(0.2, 5, t) : 1);
       u.uWarm.value = smoothstep(2, 9, t);
       u.uClock.value = clock;
+      backdrop.copy.uniforms.uClock.value = clock; backdrop.copy.uniforms.uGrain.value = 1 / (140 - 80 * themes.anime);
       u.uSize.value = Math.max(0.2, 0.46 * Math.min(1, 1.55 * rig.zoom * 0.42 + 0.35)) * (innerHeight > innerWidth ? 1.15 : 1);
     }
     draw();

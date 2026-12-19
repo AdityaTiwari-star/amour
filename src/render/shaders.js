@@ -200,7 +200,7 @@ precision highp float;
 uniform sampler2D uAtlas;
 uniform vec2 uAtlasSize;
 uniform float uOutline, uToon, uNeon, uWeight, uSoft;
-uniform vec3 uOutlineCol;
+uniform vec3 uOutlineCol, uDistCol;
 varying vec2 vUv;
 varying vec4 vCol;
 varying float vHov;
@@ -222,7 +222,7 @@ void main(){
     // ink line around every letter (anime): grows the glyph outward by uOutline and fills the rim with ink
     float oa = smoothstep(thr - uOutline - w, thr - uOutline + w, sd);
     float ink = (1. - t) * oa;
-    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uOutlineCol, .66), t);
+    c = mix(mix(uOutlineCol, c, aSdf), mix(c, uDistCol, .66), t);
     a = max(a, ink);
   }
   if (uNeon > 0.) {
