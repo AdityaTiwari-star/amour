@@ -88,12 +88,12 @@ async function boot() {
   const sealEl = $('#seal');
   const burst = { k: 99 };   // seconds into a name burst (a replay of the finale after the dedication is edited)
 
-  // colour themes (?theme=rose|golden|moon|aurora, remembered between visits, T cycles)
+  // colour themes (?theme=<id>, remembered between visits, T cycles); first-time visitors get Spirit Train
   const themes = new ThemeController({ dustMaterial: dust.material, flowerUniforms: flower.uniforms, backdropUniforms: backdrop.material.uniforms, dustUniforms: dust.material.uniforms, bloom, bloomBase: BLOOM_BASE });
   {
     let want = params.get('theme'); try { want ||= localStorage.getItem('amour.theme'); } catch {}
-    const i = THEMES.findIndex((x) => x.id === want);
-    themes.set(i < 0 ? 0 : i, true);
+    const find = (id) => THEMES.findIndex((x) => x.id === id);
+    themes.set(find(want) < 0 ? find('train') : find(want), true);
   }
   const themeLabel = $('#themeName'); let themeTimer = 0;
   const looksEl = $('#looks'), themeBtn = $('#theme'), hintEl = $('#lookHint');
