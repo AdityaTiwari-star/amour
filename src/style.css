@@ -75,9 +75,9 @@ html[data-look='light'] footer span:before { background: #fff; border-color: #b8
 html[data-look='light'] #themeName { text-shadow: 0 0 10px #fff; }
 html[data-look='light'] #tip { background: #fffffff0; color: #4a2042; border-color: #e0457f66; }
 
-html[data-theme='anime'] #dedication { text-shadow: 0 0 3px #240a2e, 0 0 3px #240a2e, 0 0 12px #240a2e, 0 2px 0 #240a2e; }
-html[data-theme='anime'] footer { color: #f3cfe0; }
-html[data-theme='anime'] header, html[data-theme='anime'] #zoomRead { text-shadow: 0 0 8px #240a2e; }
+html[data-group='anime'] #dedication { text-shadow: 0 0 3px #240a2e, 0 0 3px #240a2e, 0 0 12px #240a2e, 0 2px 0 #240a2e; }
+html[data-group='anime'] footer { color: #f3cfe0; }
+html[data-group='anime'] header, html[data-group='anime'] #zoomRead { text-shadow: 0 0 8px #240a2e; }
 
 #seal { position: fixed; z-index: 2; right: max(5vw, 24px); bottom: calc(4vh + env(safe-area-inset-bottom)); width: 54px; height: 54px; pointer-events: none; opacity: 0; mix-blend-mode: multiply; }
 #seal svg { width: 100%; height: 100%; stroke: none; }
@@ -132,3 +132,9 @@ html[data-look='light'] { --panel: #fff8ec; }
 @keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent, #ff91b5) 35%, transparent); } }
 @media (max-width: 520px) { #looks { right: 3vw; left: 3vw; width: auto; top: 66px; } }
 @media (prefers-reduced-motion: reduce) { #theme.nudge { animation: none; } #looks { transition: opacity .15s; } }
+
+html[data-group='anime'][data-look='light'] #dedication { text-shadow: 0 0 14px #fff, 0 0 3px #fff; }
+html[data-group='anime'][data-look='light'] footer { color: #7a4a6e; }
+#looks { max-height: min(78vh, 640px); overflow-y: auto; scrollbar-width: thin; }
+#looks .grp { grid-column: 1 / -1; font: 700 10px Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; opacity: .6; padding: 8px 4px 0; }
+#looks .grp:first-child { padding-top: 0; }

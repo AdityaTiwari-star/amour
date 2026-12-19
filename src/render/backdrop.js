@@ -11,16 +11,173 @@ export function createBackdrop() {
     uniforms: {
       uCenter: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 }, uGlow: { value: 1 }, uWarm: { value: 0 }, uClock: { value: 0 }, uSize: { value: 0.5 },
-      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 }, uAnime: { value: 0 }, uInk: { value: 0 }, uNeon: { value: 0 }, uLight: { value: new THREE.Vector3(.5, .5, 0) }, uLightCol: { value: new THREE.Vector3(1, .7, .5) },
+      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 }, uAnime: { value: 0 }, uSA: { value: new THREE.Vector4(0, 0, 0, 0) }, uSB: { value: 0 }, uInk: { value: 0 }, uNeon: { value: 0 }, uLight: { value: new THREE.Vector3(.5, .5, 0) }, uLightCol: { value: new THREE.Vector3(1, .7, .5) },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
-      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora, uAnime, uInk, uNeon; uniform vec3 uBase, uCool, uWarmC, uGold, uLight, uLightCol;
+      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora, uAnime, uInk, uNeon, uSB; uniform vec4 uSA; uniform vec3 uBase, uCool, uWarmC, uGold, uLight, uLightCol;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float vnoise(vec2 p){
         vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+      }
+      float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
+      // a generic standing figure, seen from behind, feet at the origin, height 1 (kind 0: long hair and skirt, 1: short hair)
+      float figureD(vec2 p, float kind, float t){
+        float sw = sin(t * 1.3 + p.y * 2.) * .018;
+        float d = length(p - vec2(0., .865)) - .068;
+        d = min(d, sdSeg(p, vec2(0., .80), vec2(0., .52)) - .058);
+        d = min(d, sdSeg(p, vec2(-.07, .78), vec2(-.10, .55)) - .02);
+        d = min(d, sdSeg(p, vec2(.07, .78), vec2(.10, .55)) - .02);
+        if (kind < .5) {
+          float sk = abs(p.x) - (.065 + (.55 - p.y) * .30);
+          d = min(d, max(sk, max(p.y - .55, .33 - p.y)));
+          d = min(d, sdSeg(p, vec2(-.03, .33), vec2(-.035, .02)) - .016);
+          d = min(d, sdSeg(p, vec2(.03, .33), vec2(.035, .02)) - .016);
+          d = min(d, sdSeg(p, vec2(0., .90), vec2(-.12 + sw, .62)) - .040);
+          d = min(d, sdSeg(p, vec2(-.12 + sw, .62), vec2(-.21 + 2. * sw, .46)) - .022);
+        } else {
+          d = min(d, sdSeg(p, vec2(-.035, .52), vec2(-.04, .02)) - .022);
+          d = min(d, sdSeg(p, vec2(.035, .52), vec2(.04, .02)) - .022);
+          d = min(d, length(p - vec2(-.012, .915)) - .066);
+        }
+        return d;
+      }
+      float figureMask(vec2 p, vec2 pos, float H, float kind){ return smoothstep(.01, -.01, figureD((p - pos) / H, kind, uClock)); }
+      float stars(vec2 p, float dens, float tw){
+        vec2 sp = p * dens; float sh = hash(floor(sp));
+        return step(.965, sh) * smoothstep(.5, .0, length(fract(sp) - .5)) * (.55 + .45 * sin(uClock * tw + sh * 80.));
+      }
+
+      // 1 ─ comet night: violet horizon, milky way, a two-tailed comet, two figures on a ridge
+      vec3 sceneComet(){
+        float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
+        vec3 sky = mix(vec3(.34, .13, .36), vec3(.025, .035, .17), smoothstep(.0, .65, y));
+        sky = mix(sky, vec3(.008, .01, .07), smoothstep(.55, 1., y));
+        sky += vec3(.95, .38, .32) * exp(-pow(y * 5.5, 2.)) * .34;
+        float band = dot(p - vec2(.5 * uAspect, .5), normalize(vec2(1., -.85)));
+        sky += vec3(.5, .38, .75) * exp(-band * band * 16.) * (.5 + .5 * vnoise(p * 16.)) * .3 * smoothstep(.2, .7, y);
+        sky += vec3(1., .96, .9) * (stars(p, 95., 1.6) + .8 * stars(p + 7., 48., 1.1)) * smoothstep(.2, .6, y);
+        vec2 h = vec2(.30 * uAspect + .02 * sin(uClock * .12), .79);
+        vec2 d = normalize(vec2(1., .30)); vec2 q = p - h;
+        float al = dot(q, d), ac = dot(q, vec2(-d.y, d.x));
+        float t1 = step(0., al) * exp(-al * 2.0) * exp(-pow(ac / (.010 + .05 * al), 2.));
+        float t2 = step(0., al) * exp(-al * 2.8) * exp(-pow((ac - .035 * al) / (.008 + .032 * al), 2.));
+        sky += vec3(.45, .68, 1.) * t1 * 1.5 + vec3(1., .5, .28) * t2 * 1.2;
+        sky += vec3(1., .92, .8) * exp(-length(q) * 70.) * 3. + vec3(.6, .72, 1.) * exp(-length(q) * 16.) * .55;
+        float ridge = .11 + .04 * sin(p.x * 3.1 + 1.) + .025 * sin(p.x * 7. + 2.);
+        vec3 col = mix(sky, vec3(.008, .01, .035), smoothstep(.003, -.003, y - ridge));
+        float rg = .11 + .04 * sin(.30 * uAspect * 3.1 + 1.) + .025 * sin(.30 * uAspect * 7. + 2.);
+        float rg2 = .11 + .04 * sin(.345 * uAspect * 3.1 + 1.) + .025 * sin(.345 * uAspect * 7. + 2.);
+        float fm = max(figureMask(p, vec2(.30 * uAspect, rg - .004), .17, 0.), figureMask(p, vec2(.345 * uAspect, rg2 - .004), .185, 1.));
+        return mix(col, vec3(.006, .008, .03), fm);
+      }
+
+      // 2 ─ spring railway crossing: pale sky, blossom boughs in the corners, a flashing signal, a girl waiting
+      vec3 sceneCrossing(){
+        float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
+        vec3 sky = mix(vec3(.95, .98, 1.), vec3(.58, .78, .97), smoothstep(.15, 1., y));
+        float cl = vnoise(vec2(p.x * 3. + uClock * .01, y * 8.)) * .7 + vnoise(p * 9.) * .3;
+        sky = mix(sky, vec3(1.), smoothstep(.55, .85, cl) * smoothstep(.3, .8, y) * .7);
+        // blossom canopy in the top corners
+        float side = smoothstep(.22, .5, abs(vUv.x - .5));
+        float cn = vnoise(p * 7.) * .6 + vnoise(p * 17.) * .4;
+        float canopy = smoothstep(.55, .62, y + .16 * cn + .04 * (side - 1.)) * side;
+        vec3 bl = mix(vec3(.93, .55, .70), vec3(1., .80, .88), smoothstep(.3, .8, cn));
+        bl = mix(bl, vec3(1., .93, .96), smoothstep(.72, .85, vnoise(p * 26.)) * .8);
+        sky = mix(sky, bl, canopy);
+        // ground, rails, barrier, signal, wires
+        vec3 col = sky;
+        float gy = .15 + .01 * sin(p.x * 4.);
+        col = mix(col, vec3(.34, .36, .50), smoothstep(.003, -.003, y - gy));
+        col = mix(col, vec3(.16, .17, .26), smoothstep(.003, -.003, abs(y - (gy - .045)) - .006));
+        float bar = smoothstep(.002, -.002, abs(y - (gy + .075)) - .008);
+        float stripe = step(.5, fract(p.x * 9.));
+        col = mix(col, mix(vec3(.95, .95, .98), vec3(.86, .12, .16), stripe), bar * step(.46, vUv.x));
+        vec2 sg = p - vec2(.90 * uAspect, gy + .12);
+        col = mix(col, vec3(.13, .14, .2), smoothstep(.003, -.003, abs(sg.x) - .006) * step(-.01, sg.y) * step(sg.y, .22));
+        float flash = step(0., sin(uClock * 5.5));
+        vec2 l1 = sg - vec2(-.014, .19), l2 = sg - vec2(.014, .19);
+        col += vec3(1., .12, .1) * (exp(-dot(l1, l1) * 4500.) * flash + exp(-dot(l2, l2) * 4500.) * (1. - flash)) * 1.6;
+        col = mix(col, vec3(.2, .2, .28), exp(-pow((y - (.80 + .025 * sin(p.x * 2.6))) / .0018, 2.)) * .75);
+        float fm = figureMask(p, vec2(.20 * uAspect, gy - .02), .20, 0.);
+        return mix(col, vec3(.10, .08, .18), fm);
+      }
+
+      // 3 ─ spirit train: a mirror of water to the horizon, a lone lit train, lanterns on posts, a traveller
+      vec3 skyT(float y){
+        vec3 c = mix(vec3(1., .66, .46), vec3(.95, .40, .50), smoothstep(.40, .56, y));
+        c = mix(c, vec3(.28, .30, .58), smoothstep(.52, .80, y));
+        return mix(c, vec3(.08, .13, .32), smoothstep(.78, 1., y));
+      }
+      vec3 sceneTrain(){
+        float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
+        float hz = .42;
+        vec3 col;
+        if (y > hz) {
+          col = skyT(y);
+          float cl = vnoise(vec2(p.x * 2.6 + uClock * .01, y * 12.)) * .7 + vnoise(p * 18.) * .3;
+          col = mix(col, vec3(.40, .20, .45), smoothstep(.6, .72, cl) * smoothstep(.5, .66, y) * .5);
+          col += vec3(1., .95, .85) * stars(p, 80., 1.4) * smoothstep(.72, .95, y);
+        } else {
+          float yy = hz + (hz - y) * .95 + .004 * sin(y * 340. + uClock * .6) * (hz - y) * 8.;
+          col = skyT(yy) * .8 + vec3(.0, .05, .08);
+          col += vec3(1., .85, .7) * smoothstep(.55, 1., sin(y * 520. + vnoise(p * 30.) * 6. + uClock * .4)) * .05 * (hz - y) * 6.;
+        }
+        // the train (a loco and carriages with gaps) and its reflection
+        for (int k = 0; k < 2; k++) {
+          float rf = k == 0 ? 1. : -1.;
+          float ty = hz + rf * .032;
+          float cx = p.x / uAspect * 9. + uClock * .05;
+          float car = step(.1, fract(cx));
+          float inT = smoothstep(.003, -.003, abs(y - ty) - .013) * step(.10, vUv.x) * step(vUv.x, .90) * car;
+          float roof = smoothstep(.002, -.002, abs(y - (ty + rf * .0115)) - .0032) * step(.10, vUv.x) * step(vUv.x, .90) * car;
+          float win = step(.45, fract(cx * 5.)) * step(abs(y - ty), .0052) * step(-.003, (y - ty) * rf + .004);
+          vec3 tc = mix(vec3(.05, .04, .10), vec3(1., .80, .42), win);
+          col = mix(col, tc, inT * (k == 0 ? 1. : .5));
+          col = mix(col, vec3(.03, .025, .07), roof * (k == 0 ? 1. : .5));
+        }
+        // lanterns on posts standing in the water
+        for (int i = 0; i < 6; i++) {
+          float fi = float(i);
+          float px = (.12 + fi * .16 + .02 * hash(vec2(fi, 4.))) * uAspect;
+          float ph = .06 + .018 * fi * .0;
+          float post = smoothstep(.003, -.003, abs(p.x - px) - .0018) * step(hz - .05, y) * step(y, hz + .07 + .01 * fi);
+          col = mix(col, vec3(.06, .05, .12), post);
+          vec2 lq = p - vec2(px, hz + .075 + .01 * fi);
+          col += vec3(1., .72, .35) * (exp(-dot(lq, lq) * 9000.) * 1.6 + exp(-dot(lq, lq) * 700.) * .22);
+        }
+        float fm = figureMask(p, vec2(.80 * uAspect, .03), .21, 1.);
+        col = mix(col, vec3(.03, .03, .09), smoothstep(.0, .06, .06 - y) * .0);
+        return mix(col, vec3(.03, .03, .08), fm);
+      }
+
+      // 4 ─ crimson sky: a blood-red sky with black streaks, ruined skyline and pylons, letterbox bars, a lone figure
+      vec3 sceneCrimson(){
+        float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
+        vec3 sky = mix(vec3(1., .30, .10), vec3(.55, .02, .05), smoothstep(.1, .55, y));
+        sky = mix(sky, vec3(.20, .0, .03), smoothstep(.5, 1., y));
+        float st = vnoise(vec2(p.x * .9 + uClock * .005, y * 26.));
+        sky = mix(sky, vec3(.05, .0, .02), smoothstep(.62, .72, st) * smoothstep(.12, .5, y) * .6);
+        sky += vec3(1., .75, .5) * exp(-length((p - vec2(.7 * uAspect, .3)) * vec2(.6, 1.)) * 3.2) * .22;
+        vec3 col = sky;
+        float sk = .10 + .09 * step(.55, hash(vec2(floor(p.x * 26.), 1.))) + .05 * hash(vec2(floor(p.x * 26.), 6.)) + .03 * sin(p.x * 3.);
+        col = mix(col, vec3(.02, .0, .02), smoothstep(.003, -.003, y - sk));
+        for (int i = 0; i < 3; i++) {
+          float fi = float(i);
+          float tx = (.16 + .34 * fi) * uAspect, th = .30 + .04 * fi;
+          float leg = abs(p.x - tx) - (.004 + (th - y) * .10);
+          float body = smoothstep(.002, -.002, leg) * step(y, th) * (1. - smoothstep(.002, -.002, abs(p.x - tx) - (.0005 + (th - y) * .075)) * .0);
+          float arms = smoothstep(.002, -.002, abs(y - (th - .05)) - .003) * step(abs(p.x - tx), .045);
+          col = mix(col, vec3(.02, .0, .02), max(body * step(.5, fract(y * 55. + fi)), arms));
+          col = mix(col, vec3(.02, .0, .02), smoothstep(.002, -.002, abs(p.x - tx) - .0035) * step(y, th));
+        }
+        col = mix(col, vec3(.02, .0, .02), exp(-pow((y - (.24 + .012 * sin(p.x * 2.))) / .0016, 2.)) * .8);
+        float fm = figureMask(p, vec2(.12 * uAspect, sk - .004), .20, 1.);
+        col = mix(col, vec3(.015, .0, .015), fm);
+        float bars = smoothstep(.055, .05, y) + smoothstep(.945, .95, y);
+        return mix(col, vec3(0.), clamp(bars, 0., 1.));
       }
       void main(){
         vec2 d = (vUv - uCenter) * vec2(uAspect, 1.);
@@ -43,7 +200,7 @@ export function createBackdrop() {
         vec2 ld = (vUv - uLight.xy) * vec2(uAspect, 1.);
         col += uLightCol * exp(-dot(ld, ld) / .045) * .30 * uLight.z;
         // 90s anime dusk: indigo night over a magenta band to a peach horizon, painted clouds, stars, a big pale moon
-        if (uAnime > .001) {
+        if (uSA.x > .001) {
           float y = vUv.y;
           vec3 sky = mix(vec3(1., .60, .36), vec3(.95, .30, .48), smoothstep(0., .26, y));
           sky = mix(sky, vec3(.50, .17, .50), smoothstep(.2, .58, y));
@@ -67,8 +224,12 @@ export function createBackdrop() {
           sky = mix(sky, moon, disc * .96 * uGlow);
           sky += vec3(1., .85, .7) * exp(-max(mr - R, 0.) * 9.) * .22 * uGlow * (1. - disc);
           sky = mix(sky, vec3(1., .9, .75), smoothstep(.006, .0, abs(mr - R * 1.09)) * .5 * uGlow);
-          col = mix(col, sky, uAnime);
+          col = mix(col, sky, uSA.x);
         }
+        if (uSA.y > .001) col = mix(col, sceneComet(), uSA.y);
+        if (uSA.z > .001) col = mix(col, sceneCrossing(), uSA.z);
+        if (uSA.w > .001) col = mix(col, sceneTrain(), uSA.w);
+        if (uSB > .001) col = mix(col, sceneCrimson(), uSB);
         // ink wash: cream rice paper with fibres, a pale mist, distant hills and warm-brown edges
         if (uInk > .001) {
           float fib = vnoise(vUv * vec2(uAspect, 1.) * vec2(240., 40.)) * .5 + vnoise(vUv * vec2(uAspect, 1.) * 90.) * .5;
@@ -103,7 +264,7 @@ export function createBackdrop() {
         // vignette
         float v = length((vUv - .5) * vec2(uAspect * .6, 1.));
         col *= 1. - smoothstep(.45, 1.05, v) * mix(mix(.6, .42, uAnime), .12, uInk);
-        col += (hash(gl_FragCoord.xy + fract(uClock)) - .5) / mix(140., 26., uAnime);
+        col += (hash(gl_FragCoord.xy + fract(uClock)) - .5) / mix(140., 60., uAnime);
         gl_FragColor = vec4(max(col, 0.), 1.);
       }`,
   });

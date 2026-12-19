@@ -94,11 +94,15 @@ async function boot() {
   }
   const themeLabel = $('#themeName'); let themeTimer = 0;
   const looksEl = $('#looks'), themeBtn = $('#theme'), hintEl = $('#lookHint');
-  looksEl.innerHTML = THEMES.map((th, i) => `
+  let lastGroup = '';
+  looksEl.innerHTML = THEMES.map((th, i) => {
+    const head = th.group !== lastGroup ? `<div class="grp">${th.group}</div>` : ''; lastGroup = th.group;
+    return head + `
     <button class="look" role="menuitemradio" aria-checked="false" data-i="${i}" title="${th.name}">
-      <span class="sw" style="background:${th.sw[0]}"><i style="left:50%;top:-30%;width:90%;height:150%;margin-left:-45%;background:${th.sw[1]}"></i><i style="right:10%;bottom:14%;width:22%;height:46%;background:${th.sw[2]}"></i><span class="num">${i + 1}</span></span>
+      <span class="sw" style="background:${th.sw[0]}"><i style="left:50%;top:-30%;width:90%;height:150%;margin-left:-45%;background:${th.sw[1]}"></i><i style="right:10%;bottom:14%;width:22%;height:46%;background:${th.sw[2]}"></i>${i < 9 ? `<span class="num">${i + 1}</span>` : ''}</span>
       <span class="nm">${th.name}</span><span class="ds">${th.desc}</span>
-    </button>`).join('') + '<div class="foot">Press T to cycle · 1–7 to jump</div>';
+    </button>`;
+  }).join('') + '<div class="foot">Press T to cycle · 1–9 to jump</div>';
   const looks = [...looksEl.querySelectorAll('.look')];
   function markLook() { looks.forEach((b, i) => b.setAttribute('aria-checked', String(i === themes.index))); }
   function chooseLook(i, announce = true) {

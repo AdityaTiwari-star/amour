@@ -49,6 +49,42 @@ export const THEMES = [
     inkCol: c(.16, .015, .12), leafTint: c(.32, .62, .42),
   },
   {
+    id: 'comet', desc: 'Comet night, two on a ridge', sw: ['#1a1450', '#e8507a', '#ffb27a'], name: 'Comet Night', accent: '#ffb27a',
+    petal: [c(.62, .16, .30), c(1., .45, .40), c(1., .72, .52), c(1., .93, .78)],
+    core: c(1., .70, .42), rim: c(1., .85, .8),
+    gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
+    bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
+    emberA: c(1., .66, .4), emberB: c(.55, .75, 1.), aurora: 0, bloom: .8, anime: 1, scene: 1, toon: 1, outline: .2, sakura: 0,
+    inkCol: c(.05, .02, .14), leafTint: c(.55, 1., .8),
+  },
+  {
+    id: 'crossing', desc: 'Spring crossing, falling petals', sw: ['#8fc2f7', '#d42a66', '#ffc6dc'], name: 'Sakura Crossing', accent: '#d9366f', light: true,
+    petal: [c(.45, .03, .22), c(.88, .10, .38), c(1., .42, .60), c(1., .80, .88)],
+    core: c(1., .62, .46), rim: c(1., .9, .94),
+    gradeCool: c(1., .98, 1.), gradeWarm: c(1., 1., 1.),
+    bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
+    emberA: c(1., .55, .72), emberB: c(1., .88, .93), aurora: 0, bloom: 0, anime: 1, scene: 2, toon: 1, outline: .22, sakura: 1,
+    inkCol: c(.16, .02, .14), leafTint: c(.30, .60, .40),
+  },
+  {
+    id: 'train', desc: 'A lone train across still water', sw: ['#e77a5a', '#d62f55', '#ffd6a0'], name: 'Spirit Train', accent: '#ffb069',
+    petal: [c(.14, .0, .08), c(.48, .02, .18), c(.80, .12, .28), c(1., .40, .40)],
+    core: c(1., .76, .40), rim: c(1., .85, .7),
+    gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
+    bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
+    emberA: c(1., .78, .45), emberB: c(1., .55, .6), aurora: 0, bloom: .6, anime: 1, scene: 3, toon: 1, outline: .2, sakura: 0,
+    inkCol: c(.06, .02, .10), leafTint: c(.40, .90, .75),
+  },
+  {
+    id: 'crimson', desc: 'Red sky, pylons, one figure', sw: ['#a8140f', '#fff0e8', '#1a0008'], name: 'Crimson Sky', accent: '#ff5a3c',
+    petal: [c(.55, .06, .12), c(.97, .52, .50), c(1., .86, .80), c(1., 1., .97)],
+    core: c(1., 1., 1.), rim: c(1., .85, .8),
+    gradeCool: c(1., .96, .96), gradeWarm: c(1., 1., 1.),
+    bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
+    emberA: c(1., .8, .7), emberB: c(1., .4, .3), aurora: 0, bloom: .35, anime: 1, scene: 4, toon: 1, outline: .30, sakura: 0,
+    inkCol: c(.02, .0, .02), leafTint: c(.35, .55, .45),
+  },
+  {
     id: 'ink', desc: 'Brush ink on paper', sw: ['#efe6d2', '#1d1613', '#c2281d'], name: 'Ink Wash', accent: '#b3261e', light: true, normal: true,
     petal: [c(.015, .012, .014), c(.07, .06, .065), c(.22, .20, .20), c(.50, .47, .45)],
     core: c(.72, .07, .05), rim: c(0, 0, 0),
@@ -68,6 +104,13 @@ export const THEMES = [
   },
 ];
 
+const GROUP = { rose: 'Colour looks', golden: 'Colour looks', moon: 'Colour looks', aurora: 'Colour looks', anime: 'Anime scenes', comet: 'Anime scenes', crossing: 'Anime scenes', train: 'Anime scenes', crimson: 'Anime scenes', ink: 'Art styles', neon: 'Art styles' };
+const ORDER = ['rose', 'golden', 'moon', 'aurora', 'anime', 'comet', 'crossing', 'train', 'crimson', 'ink', 'neon'];
+THEMES.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+THEMES.forEach((t) => { t.group = GROUP[t.id]; });
+THEMES.find((t) => t.id === 'anime').scene = 0;
+THEMES.find((t) => t.id === 'anime').name = '90s Dusk';
+
 export class ThemeController {
   constructor({ flowerUniforms, dustMaterial, backdropUniforms, dustUniforms, bloom, bloomBase }) {
     this.f = flowerUniforms; this.dm = dustMaterial; this.b = backdropUniforms; this.d = dustUniforms; this.bloom = bloom; this.bloomBase = bloomBase;
@@ -76,7 +119,7 @@ export class ThemeController {
     this.vecs = { core: new THREE.Vector3(), rim: new THREE.Vector3(), gradeCool: new THREE.Vector3(), gradeWarm: new THREE.Vector3(),
       bgBase: new THREE.Vector3(), bgCool: new THREE.Vector3(), bgWarm: new THREE.Vector3(), bgGold: new THREE.Vector3(),
       emberA: new THREE.Vector3(), emberB: new THREE.Vector3() };
-    this.aurora = 0; this.bloomMul = 1; this.neon = 0; this.weight = 0; this.soft = 0; this.inkPaper = 0; this.leafTint = new THREE.Vector3(1, 1, 1); this.anime = 0; this.toon = 0; this.outline = 0; this.sakura = 0; this.ink = new THREE.Vector3(.2, .04, .16);
+    this.aurora = 0; this.bloomMul = 1; this.sw = [0, 0, 0, 0, 0]; this.neon = 0; this.weight = 0; this.soft = 0; this.inkPaper = 0; this.leafTint = new THREE.Vector3(1, 1, 1); this.anime = 0; this.toon = 0; this.outline = 0; this.sakura = 0; this.ink = new THREE.Vector3(.2, .04, .16);
     this.apply(THEMES[0], 1);
   }
   get theme() { return THEMES[this.index]; }
@@ -87,6 +130,7 @@ export class ThemeController {
     document.documentElement.style.setProperty('--accent', this.target.accent);
     document.documentElement.dataset.look = this.target.light ? 'light' : 'dark';
     document.documentElement.dataset.theme = this.target.id;
+    document.documentElement.dataset.group = this.target.anime ? 'anime' : '';
     // petals fall instead of embers rising; they need ordinary (not additive) blending on a bright sky
     this.pendingBlend = { blend: this.target.sakura || this.target.normal ? THREE.NormalBlending : THREE.AdditiveBlending, sakura: this.target.sakura ? 1 : 0 };
     if (instant || this.dm.blending === this.pendingBlend.blend) this.commitBlend();
@@ -113,6 +157,7 @@ export class ThemeController {
     this.bloomMul += (t.bloom - this.bloomMul) * a;
     this.anime += ((t.anime || 0) - this.anime) * a; this.toon += ((t.toon || 0) - this.toon) * a; this.outline += ((t.outline || 0) - this.outline) * a;
     this.ink.lerp(t.inkCol || this.ink, a);
+    for (let i = 0; i < 5; i++) this.sw[i] += (((t.anime && (t.scene || 0) === i) ? 1 : 0) - this.sw[i]) * a;
     this.neon += ((t.neon || 0) - this.neon) * a; this.weight += ((t.weight || 0) - this.weight) * a; this.soft += ((t.soft || 0) - this.soft) * a;
     this.inkPaper += ((t.ink || 0) - this.inkPaper) * a; this.leafTint.lerp(t.leafTint || ONE, a);
     const f = this.f, b = this.b, d = this.d;
@@ -120,7 +165,7 @@ export class ThemeController {
     f.uCore.value.copy(this.vecs.core); f.uRim.value.copy(this.vecs.rim);
     f.uGradeCool.value.copy(this.vecs.gradeCool); f.uGradeWarm.value.copy(this.vecs.gradeWarm);
     b.uBase.value.copy(this.vecs.bgBase); b.uCool.value.copy(this.vecs.bgCool); b.uWarmC.value.copy(this.vecs.bgWarm); b.uGold.value.copy(this.vecs.bgGold);
-    b.uAurora.value = this.aurora; b.uAnime.value = this.anime; b.uInk.value = this.inkPaper; b.uNeon.value = this.neon;
+    b.uAurora.value = this.aurora; b.uAnime.value = this.anime; b.uSA.value.set(this.sw[0], this.sw[1], this.sw[2], this.sw[3]); b.uSB.value = this.sw[4]; b.uInk.value = this.inkPaper; b.uNeon.value = this.neon;
     f.uNeon.value = this.neon; f.uWeight.value = this.weight; f.uSoft.value = this.soft; f.uLeafTint.value.copy(this.leafTint);
     f.uToon.value = this.toon; f.uOutline.value = this.outline; f.uOutlineCol.value.copy(this.ink);
     d.uEmberA.value.copy(this.vecs.emberA); d.uEmberB.value.copy(this.vecs.emberB);
