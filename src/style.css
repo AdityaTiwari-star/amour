@@ -12,7 +12,7 @@ header, footer, #dedication { position: fixed; z-index: 2; display: flex; align-
 header { inset: clamp(19px, 4vh, 46px) 5vw auto; gap: 10px; pointer-events: none; }
 header > * { pointer-events: auto; }
 svg { fill: none; stroke: currentColor; width: 21px; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; }
-#mark { width: 37px; color: #ff91b5; stroke-width: 1; }
+#mark { width: 37px; color: var(--accent, #ff91b5); transition: color .8s; stroke-width: 1; }
 nav { margin-left: auto; display: flex; }
 button {
   background: #ffffff06; border: 1px solid #ffcede40; color: inherit; border-radius: 50%; width: 44px; height: 44px;
@@ -24,7 +24,7 @@ button:focus-visible { outline: 2px solid #ffb3cd; outline-offset: 2px; }
 button[hidden] { display: none; }
 #dedication {
   opacity: 0; inset: auto 4% 7% 4%; margin: 0; justify-content: center; text-align: center; font-size: min(7.2vw, 4.6vh, 46px);
-  text-shadow: 0 0 24px #fe568997; pointer-events: none; transition: none; outline: none;
+  text-shadow: 0 0 24px color-mix(in srgb, var(--accent, #fe5689) 60%, transparent); pointer-events: none; transition: none; outline: none;
 }
 #dedication.editable { pointer-events: auto; cursor: text; }
 footer {
@@ -55,3 +55,10 @@ footer .active:before { background: #ffacc9; box-shadow: 0 0 12px #ff609c; borde
 @media (max-height: 550px) { header { top: 8px; } footer { bottom: 2vh; } }
 @media (max-width: 380px) { header { font-size: 24px; gap: 4px; } button { margin-left: 0; } }
 @media (max-width: 520px) { button { width: 40px; height: 40px; margin-left: 4px; } svg { width: 19px; } }
+
+#themeName {
+  position: fixed; z-index: 3; top: clamp(70px, 12vh, 110px); right: 5vw; font: 13px Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--accent, #ff91b5); opacity: 0; transition: opacity .6s; pointer-events: none; text-shadow: 0 0 18px #0008;
+}
+#themeName.show { opacity: .9; }
+button:hover { background: color-mix(in srgb, var(--accent, #ff91b5) 22%, transparent); }

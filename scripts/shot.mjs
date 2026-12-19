@@ -11,6 +11,7 @@ await page.waitForFunction(() => window.amour, null, { timeout: 120000 });
 let t = 20;
 for (const a of rest) {
   if (a.startsWith('t=')) { t = +a.slice(2); continue; }
+  if (a.startsWith('theme=')) { await page.evaluate((id) => window.amour.setTheme(id), a.slice(6)); continue; }
   const [name, spec] = a.split(':');
   await page.evaluate(([t, spec]) => {
     window.amour.setTime(t);

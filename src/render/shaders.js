@@ -43,8 +43,10 @@ varying vec2 vUv;
 varying vec4 vCol;
 varying float vHov;
 
+uniform vec3 uP[4];
+uniform vec3 uCore, uRim, uGradeCool, uGradeWarm;
 vec3 petalPal(float t){
-  vec3 a = vec3(.30,.010,.085), b = vec3(.80,.085,.28), c = vec3(1.,.44,.58), d = vec3(1.,.84,.89);
+  vec3 a = uP[0], b = uP[1], c = uP[2], d = uP[3];
   return t < .38 ? mix(a,b,t/.38) : t < .72 ? mix(b,c,(t-.38)/.34) : mix(c,d,(t-.72)/.28);
 }
 vec3 leafPal(float t){
@@ -107,10 +109,10 @@ void main(){
     col = petalPal(clamp(tone, 0., 1.));
     // hot heart: the centre of the bloom burns toward amber-pink
     float core = pow(1. - u, 3.2);
-    col = mix(col, vec3(1., .66, .46), core * .5);
+    col = mix(col, uCore, core * .5);
     // rim light: lips of the petals and grazing angles catch a pale glow
     float graze = 1. - abs(dot(Nv, normalize(-(viewMatrix * vec4(P, 1.)).xyz)));
-    col += vec3(1., .62, .74) * (pow(edge, 3.) * .34 + pow(graze, 3.) * .16);
+    col += uRim * (pow(edge, 3.) * .34 + pow(graze, 3.) * .16);
   } else {
     tone = .20 + .36 * u + .18 * edge;
     if (kind > 2.5) tone = .28 + .30 * pow(max(dot(Nv, uLightDir), 0.), .8) + .12 * expo;
@@ -132,7 +134,7 @@ void main(){
   col *= 1. + glint * 1.35 + .07 * sin(uClock * .6 + seed * 31.);
   // colour grade over the 20 s: cool and moonlit while words drift, warm as the rose opens
   float warm = smoothstep(2., 9., uTime);
-  col *= mix(vec3(.72, .84, 1.12), vec3(1.), warm);
+  col *= mix(uGradeCool, uGradeWarm, warm);
   col += vec3(.10, .045, 0.) * smoothstep(8., 14., uTime) * (1. - edge) * (kind < .5 ? 1. : 0.);
   vCol = mix(vec4(fc, fa), vec4(col, alpha), cm);
   vCol.a *= uFade;

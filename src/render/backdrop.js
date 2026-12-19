@@ -11,19 +11,25 @@ export function createBackdrop() {
     uniforms: {
       uCenter: { value: new THREE.Vector2(0.5, 0.5) },
       uAspect: { value: 1 }, uGlow: { value: 1 }, uWarm: { value: 0 }, uClock: { value: 0 }, uSize: { value: 0.5 },
+      uBase: { value: new THREE.Vector3() }, uCool: { value: new THREE.Vector3() }, uWarmC: { value: new THREE.Vector3() }, uGold: { value: new THREE.Vector3() }, uAurora: { value: 0 },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 1., 1.); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
-      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize;
+      varying vec2 vUv; uniform vec2 uCenter; uniform float uAspect, uGlow, uWarm, uClock, uSize, uAurora; uniform vec3 uBase, uCool, uWarmC, uGold;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
         vec2 d = (vUv - uCenter) * vec2(uAspect, 1.);
         float r = length(d) / uSize;
         float breathe = .93 + .07 * sin(uClock * .5);
-        vec3 cool = vec3(.10, .07, .24), warm = vec3(.34, .05, .17), gold = vec3(.95, .38, .30);
+        vec3 cool = uCool, warm = uWarmC, gold = uGold;
         vec3 tint = mix(cool, warm, uWarm);
-        vec3 col = vec3(.020, .014, .032);
+        vec3 col = uBase;
+        // aurora: slow curtains of colour drifting across the upper sky
+        float band = sin(vUv.x * 5.2 + uClock * .13 + sin(vUv.y * 3.1 + uClock * .09) * 1.7) * .5 + .5;
+        float band2 = sin(vUv.x * 9.1 - uClock * .17 + vUv.y * 2.3) * .5 + .5;
+        float sky = smoothstep(.15, .95, vUv.y) * (1. - smoothstep(.95, 1.15, vUv.y));
+        col += uAurora * sky * (gold * pow(band, 3.) * .20 + warm * pow(band2, 4.) * .45) * (.7 + .3 * sin(uClock * .3));
         col += tint * exp(-r * r * 2.6) * .36 * uGlow * breathe;
         col += gold * exp(-r * r * 11.) * .10 * uGlow * uWarm * breathe;
         // pool of light beneath the flower

@@ -12,6 +12,7 @@ import { createBackdrop } from './render/backdrop.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { THEMES, ThemeController } from './themes.js';
 import { createParticles } from './render/particles.js';
 import { CameraRig, MAX_ZOOM, FRAME, HOME_EL } from './interaction/cameraRig.js';
 import { DURATION, STAGES, timelinePose, stageIndex, stageProgress } from './timeline.js';
@@ -73,10 +74,28 @@ async function boot() {
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), coarse ? 0.38 : 0.5, 0.65, 0.62);
   composer.addPass(bloom);
+  const BLOOM_BASE = coarse ? 0.38 : 0.5;
   const draw = () => (bloomOn ? composer.render() : renderer.render(scene, camera));
   const dust = createParticles(coarse ? 120 : 260, reduced);
   scene.add(dust.object);
   const caster = new ShellRaycaster(flower.shellData);
+
+  // colour themes (?theme=rose|golden|moon|aurora, remembered between visits, T cycles)
+  const themes = new ThemeController({ flowerUniforms: flower.uniforms, backdropUniforms: backdrop.material.uniforms, dustUniforms: dust.material.uniforms, bloom, bloomBase: BLOOM_BASE });
+  {
+    let want = params.get('theme'); try { want ||= localStorage.getItem('amour.theme'); } catch {}
+    const i = THEMES.findIndex((x) => x.id === want);
+    themes.set(i < 0 ? 0 : i, true);
+  }
+  const themeLabel = $('#themeName'); let themeTimer = 0;
+  function nextTheme() {
+    const th = themes.next();
+    try { localStorage.setItem('amour.theme', th.id); } catch {}
+    themeLabel.textContent = th.name; themeLabel.classList.add('show');
+    clearTimeout(themeTimer); themeTimer = setTimeout(() => themeLabel.classList.remove('show'), 1800);
+  }
+  $('#theme').addEventListener('click', nextTheme);
+  addEventListener('keydown', (e) => { if ((e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey && !e.target.isContentEditable) nextTheme(); });
 
   // per-surface instance lists (used for hover / tap picking)
   const bySurface = garden.surfaces.map(() => []);
@@ -423,6 +442,7 @@ async function boot() {
       rig.update(dt, interactive() ? caster : null);
     }
 
+    themes.update(dt);
     const clock = reduced ? 0 : now / 1000;
     flower.update(t, camera, clock);
     dust.material.uniforms.uTime.value = clock;
@@ -467,6 +487,7 @@ async function boot() {
   // test / debugging hook (also handy in the console): window.amour.setTime(10)
   window.amour = {
     layout, atlas, garden, rig, state, quality,
+    themes, setTheme(id) { themes.set(THEMES.findIndex((x) => x.id === id), true); },
     setTime(t) { state.t = t; state.playing = false; syncToggle(); if (state.mode === 'timeline') applyTimelineCamera(); },
     freeCam(p) { state.mode = 'free'; state.playing = false; rig.setPose({ az: p.az, el: p.el, dist: rig.baseDist / p.zoom, t: new THREE.Vector3(...p.target) }); syncToggle(); },
     focus(i) { const o = i * 4, a = layout.arrays; return [a.oB[o], a.oB[o + 1], a.oB[o + 2]]; },

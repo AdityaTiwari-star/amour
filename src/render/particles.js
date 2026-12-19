@@ -13,7 +13,7 @@ export function createParticles(count, reduced) {
   g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uScale: { value: 1 }, uFade: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uScale: { value: 1 }, uFade: { value: 1 }, uEmberA: { value: new THREE.Vector3(1, .62, .76) }, uEmberB: { value: new THREE.Vector3(1, .78, .5) } },
     vertexShader: /* glsl */ `
       uniform float uTime, uScale; attribute float seed; varying float vA, vH;
       void main(){
@@ -28,9 +28,9 @@ export function createParticles(count, reduced) {
         vH = seed;
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA, vH; uniform float uFade;
+      varying float vA, vH; uniform float uFade; uniform vec3 uEmberA, uEmberB;
       void main(){ vec2 c = gl_PointCoord - .5; float d = length(c); if (d > .5) discard;
-        gl_FragColor = vec4(mix(vec3(1., .62, .76), vec3(1., .78, .5), step(.5, vH)), vA * uFade * smoothstep(.5, .05, d)); }`,
+        gl_FragColor = vec4(mix(uEmberA, uEmberB, step(.5, vH)), vA * uFade * smoothstep(.5, .05, d)); }`,
   });
   const pts = new THREE.Points(g, m);
   pts.frustumCulled = false;
