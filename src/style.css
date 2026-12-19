@@ -1,0 +1,57 @@
+@font-face { font-family: Amour; src: url(./assets/fonts/italic.woff); }
+:root { --ink: #ffe5ec; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: radial-gradient(ellipse at 50% 40%, #2a0d1d, transparent 62%), radial-gradient(ellipse at 50% 100%, #12060e, transparent 70%), #07050b;
+  color: var(--ink); overflow: hidden; font: 32px Amour, serif; -webkit-tap-highlight-color: transparent;
+}
+main, canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+canvas { cursor: default; }
+header, footer, #dedication { position: fixed; z-index: 2; display: flex; align-items: center; }
+header { inset: clamp(19px, 4vh, 46px) 5vw auto; gap: 10px; pointer-events: none; }
+header > * { pointer-events: auto; }
+svg { fill: none; stroke: currentColor; width: 21px; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; }
+#mark { width: 37px; color: #ff91b5; stroke-width: 1; }
+nav { margin-left: auto; display: flex; }
+button {
+  background: #ffffff06; border: 1px solid #ffcede40; color: inherit; border-radius: 50%; width: 44px; height: 44px;
+  cursor: pointer; margin-left: 6px; transition: background .25s, opacity .4s, border-color .25s; display: grid; place-items: center; padding: 0;
+}
+button:hover { background: #ff94b325; }
+button[aria-pressed="true"] { background: #ff94b33a; border-color: #ffb3cd99; }
+button:focus-visible { outline: 2px solid #ffb3cd; outline-offset: 2px; }
+button[hidden] { display: none; }
+#dedication {
+  opacity: 0; inset: auto 4% 7% 4%; margin: 0; justify-content: center; text-align: center; font-size: min(7.2vw, 4.6vh, 46px);
+  text-shadow: 0 0 24px #fe568997; pointer-events: none; transition: none; outline: none;
+}
+#dedication.editable { pointer-events: auto; cursor: text; }
+footer {
+  bottom: 3.2vh; width: min(74%, 420px); left: 50%; transform: translate(-50%); justify-content: space-between;
+  font: 10px Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #99828e; transition: opacity .8s;
+}
+footer.done { opacity: 0; pointer-events: none; }
+footer div { position: absolute; top: -18px; width: 100%; height: 1px; background: linear-gradient(to right, #ffa2c2 var(--progress, 0%), #543341 var(--progress, 0%)); }
+footer span { position: relative; text-align: center; width: 0; display: flex; justify-content: center; }
+footer span:before { content: ""; position: absolute; top: -21px; width: 5px; height: 5px; background: #321724; border: 1px solid #96526e; transform: rotate(45deg); }
+footer .active { color: #ffc0d5; }
+footer .active:before { background: #ffacc9; box-shadow: 0 0 12px #ff609c; border-color: inherit; }
+#zoomRead {
+  position: fixed; z-index: 2; left: 5vw; bottom: calc(3.4vh + env(safe-area-inset-bottom)); font: 11px Arial, sans-serif; letter-spacing: .16em;
+  color: #c79ab0; opacity: 0; transition: opacity .5s; pointer-events: none; text-transform: uppercase;
+}
+#tip {
+  position: fixed; z-index: 3; pointer-events: none; opacity: 0; transform: translate(-50%, -140%); padding: 5px 11px; border-radius: 999px;
+  background: #1b0a14e6; border: 1px solid #ffc0d550; color: #ffd9e6; font: 13px Arial, sans-serif; letter-spacing: .04em; white-space: nowrap; transition: opacity .25s;
+}
+#tip.on { opacity: 1; }
+#loader { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #07050b; transition: opacity 1s; }
+#loader.gone { opacity: 0; pointer-events: none; }
+#loader div { text-align: center; font-size: 22px; color: #e9b6c9; }
+#loader i { display: block; width: 180px; height: 1px; margin: 16px auto 0; background: #4a2a3a; }
+#loader b { display: block; height: 1px; width: 0; background: #ffa2c2; transition: width .2s; }
+.fallback { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 8vw; font-size: 24px; z-index: 6; background: #07050b; }
+@media (max-height: 550px) { header { top: 8px; } footer { bottom: 2vh; } }
+@media (max-width: 380px) { header { font-size: 24px; gap: 4px; } button { margin-left: 0; } }
+@media (max-width: 520px) { button { width: 40px; height: 40px; margin-left: 4px; } svg { width: 19px; } }
