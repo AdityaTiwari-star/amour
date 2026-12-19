@@ -700,6 +700,8 @@ async function boot() {
   }
   function frame(now) {
     const dt = Math.max(0, Math.min(rec ? 0.1 : 0.05, (now - last) / 1000)); last = now;
+    // while the share dialog is open the scene is paused: all the GPU time goes to a smooth dialog
+    if (!rec && share.isOpen()) { requestAnimationFrame(frame); return; }
     if (state.playing) state.t = Math.min(DURATION, state.t + dt);
     const t = state.t;
 

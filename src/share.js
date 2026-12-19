@@ -136,5 +136,5 @@ export function initShare(api) {
     else if (act === 'vwide') video(false);
   });
 
-  return { open, close, markChips };
+  return { open, close, markChips, isOpen: () => !modal.hidden };
 }

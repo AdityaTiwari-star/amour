@@ -1,0 +1,17 @@
+import { launch } from './harness.mjs';
+const { browser, page, logs } = await launch({ width: 390, height: 780 }, { touch: true });
+await page.goto('http://localhost:5173/?quality=mobile', { waitUntil: 'load' });
+await page.waitForFunction(() => window.amour, null, { timeout: 120000 });
+await page.evaluate(() => { window.amour.state.mode = 'free'; window.amour.setTime(20); window.amour.state.playing = true; });
+await page.waitForTimeout(1500);
+await page.click('#sharebtn'); await page.waitForTimeout(800);
+const t0 = await page.evaluate(() => performance.now());
+const frames = await page.evaluate(() => new Promise((r) => { let n = 0; const f = () => { n++; requestAnimationFrame(f); }; f(); setTimeout(() => r(n), 2000); }));
+console.log('rAF/2s with dialog open:', frames);
+await page.evaluate(() => document.querySelector('#share .card').scrollTo(0, 400));
+console.log('scrollTop', await page.evaluate(() => document.querySelector('#share .card').scrollTop));
+await page.screenshot({ path: 'shots/modal-scrolled.png' });
+await page.click('[data-close]'); await page.waitForTimeout(600);
+const tt = await page.evaluate(() => window.amour.state.t); await page.waitForTimeout(800);
+console.log('hidden', await page.evaluate(() => document.querySelector('#share').hidden), 'errors', logs.filter((l) => /pageerror/.test(l)).join() || 'none');
+await browser.close();
