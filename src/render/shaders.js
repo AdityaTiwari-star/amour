@@ -8,7 +8,7 @@
 export const MAX_SURFACES = 48;
 
 const POSE = /* glsl */ `
-uniform float uTime;
+uniform float uTime, uClock, uMotion;
 uniform vec3 uHinge[${MAX_SURFACES}];
 uniform vec4 uSurf[${MAX_SURFACES}];   // x bloom start, y bloom duration, z shell activation time
 
@@ -25,6 +25,15 @@ vec3 arcBlend(vec3 pc, vec3 po, float b, vec3 H){
   d = ld > 1e-4 ? d/ld : vo/lo;
   return H + d * mix(lc, lo, b);
 }
+// a breath of wind once the rose has opened: stem and head lean and settle (identical in text and shell so occlusion holds)
+vec3 sway(vec3 p){
+  float amt = smoothstep(17., 20., uTime) * uMotion;
+  float h = smoothstep(-1.7, .5, p.y);
+  float a = h * h * amt;
+  return p + a * vec3(sin(uClock * .7 + p.y * 1.3) * .022 + sin(uClock * 1.9 + p.x * 3.) * .004,
+                      sin(uClock * .9 + p.x * 2.) * .003,
+                      cos(uClock * .55 + p.y * 1.1) * .014);
+}
 float bloomOf(int sid){ vec4 s = uSurf[sid]; return smoother((uTime - s.x)/s.y); }
 `;
 
@@ -37,7 +46,6 @@ uniform float uHover;
 uniform float uEps;
 uniform float uFade;
 uniform vec3 uLightDir;
-uniform float uClock;
 attribute vec4 oB, oT, oQ, oN, cB, cT, cQ, cN, rect, meta, fl, tim;
 varying vec2 vUv;
 varying vec4 vCol;
@@ -90,7 +98,20 @@ void main(){
   float sc = mix(fl.w, 1., ge);
   vec3 flV = centre + (uCamRight * (x * hw) + uCamUp * yy) * sc;
   float m = smoothstep(.5, 1., g);
-  vec3 V = mix(flV, surfV, m);
+  vec3 V = sway(mix(flV, surfV, m));
+
+  // text petals: now and then a phrase lifts off the finished rose, tumbles down and fades, then grows back
+  float fAlpha = 1.;
+  if (fract(seed * 13.7) < .05 && meta.x < .5) {
+    float on = smoothstep(19., 20.5, uTime) * uMotion;
+    float per = 16. + 14. * fract(seed * 5.3);
+    float ph = fract((uClock + seed * 100.) / per);
+    float s = clamp(ph / .24, 0., 1.);
+    vec3 off = vec3(sin(s * 5. + seed * 20.) * .32 * s, -2.1 * s * s - .12 * s, cos(s * 4. + seed * 9.) * .2 * s);
+    float vis = ph < .24 ? 1. - smoothstep(.5, 1., s) : smoothstep(.36, .52, ph);
+    V += off * on * step(ph, .24);
+    fAlpha = mix(1., vis, on);
+  }
   gl_Position = projectionMatrix * viewMatrix * vec4(V, 1.);
 
   vUv = vec2(mix(rect.x, rect.z, (x + 1.) * .5), mix(rect.w, rect.y, position.y + .5));
@@ -136,8 +157,8 @@ void main(){
   float warm = smoothstep(2., 9., uTime);
   col *= mix(uGradeCool, uGradeWarm, warm);
   col += vec3(.10, .045, 0.) * smoothstep(8., 14., uTime) * (1. - edge) * (kind < .5 ? 1. : 0.);
-  vCol = mix(vec4(fc, fa), vec4(col, alpha), cm);
-  vCol.a *= uFade;
+  vCol = mix(vec4(fc * (hero ? 1. + 1.4 * (1. - smoothstep(0., 3., uTime)) : 1.), fa), vec4(col, alpha), cm);
+  vCol.a *= uFade * fAlpha;
   vHov = (float(gl_InstanceID) == uHover) ? 1. : 0.;
 }
 `;
@@ -181,6 +202,7 @@ void main(){
   int s = int(sid + .5);
   vec3 p = arcBlend(posC, position, bloomOf(s), uHinge[s]);
   vAct = uSurf[s].z;
+  p = sway(p);
   vPos = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }

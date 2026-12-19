@@ -443,6 +443,10 @@ async function boot() {
     }
 
     themes.update(dt);
+    flower.uniforms.uMotion.value = reduced ? 0 : 1;
+    // opening: rise out of the dark (only on the timeline, and never when the user scrubs or has reduced motion)
+    const rise = state.mode === 'timeline' && !reduced ? smoothstep(0, 2.2, t) : 1;
+    flower.setFade(rise);
     const clock = reduced ? 0 : now / 1000;
     flower.update(t, camera, clock);
     dust.material.uniforms.uTime.value = clock;
@@ -450,7 +454,7 @@ async function boot() {
       const u = backdrop.material.uniforms;
       _c.set(0, FRAME.cy + 0.45, 0).project(camera);
       u.uCenter.value.set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5);
-      u.uGlow.value = 1 / (1 + 0.28 * Math.max(0, rig.zoom - 1) ** 1.2);
+      u.uGlow.value = (1 / (1 + 0.28 * Math.max(0, rig.zoom - 1) ** 1.2)) * (state.mode === 'timeline' && !reduced ? smoothstep(0.2, 5, t) : 1);
       u.uWarm.value = smoothstep(2, 9, t);
       u.uClock.value = clock;
       u.uSize.value = Math.max(0.2, 0.46 * Math.min(1, 1.55 * rig.zoom * 0.42 + 0.35)) * (innerHeight > innerWidth ? 1.15 : 1);
