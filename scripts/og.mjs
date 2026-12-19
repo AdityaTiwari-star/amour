@@ -1,0 +1,23 @@
+import fs from 'node:fs';
+import { launch } from './harness.mjs';
+const { browser, page } = await launch({ width: 800, height: 800 });
+await page.goto('http://localhost:5173/?theme=rose&quality=high', { waitUntil: 'load' });
+await page.waitForFunction(() => window.amour, null, { timeout: 120000 });
+await page.waitForTimeout(1500);
+const url = await page.evaluate(() => {
+  const rose = window.amour.renderFinale(700, 630);
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 630; const x = c.getContext('2d');
+  x.fillStyle = '#07050b'; x.fillRect(0, 0, 1200, 630);
+  x.drawImage(rose, 0, 0, 700, 630);
+  const g = x.createLinearGradient(430, 0, 700, 0); g.addColorStop(0, 'rgba(7,5,11,0)'); g.addColorStop(1, '#07050b'); x.fillStyle = g; x.fillRect(430, 0, 270, 630);
+  x.fillStyle = '#07050b'; x.fillRect(700, 0, 500, 630);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#ffe6ef'; x.font = 'italic 400 92px Georgia, serif'; x.fillText('Amour', 640, 250);
+  x.fillStyle = '#ff8fb4'; x.font = '600 28px Georgia, serif'; x.fillText('A rose made of', 644, 320);
+  x.fillText('“I love you”', 644, 358); x.fillText('in 117 languages', 644, 396);
+  x.fillStyle = '#d9a9bd'; x.font = '400 22px Arial, sans-serif'; x.fillText('Watch it bloom. Send one to someone you love.', 644, 470);
+  return c.toDataURL('image/png');
+});
+fs.mkdirSync('public', { recursive: true });
+fs.writeFileSync('public/og.png', Buffer.from(url.split(',')[1], 'base64'));
+await browser.close();

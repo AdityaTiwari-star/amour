@@ -46,16 +46,20 @@ export function createNameParticles() {
   points.frustumCulled = false; points.renderOrder = 20;
 
   /** Sample the dedication's letters. `el` is the DOM element that will show the real text. */
-  function setText(el) {
+  function setText(el, v) {
     const text = el.textContent.trim();
     const cs = getComputedStyle(el);
-    const W = innerWidth, H = innerHeight;
-    const range = document.createRange(); range.selectNodeContents(el);
-    const rects = [...range.getClientRects()];
-    const box = rects.length ? rects[0] : el.getBoundingClientRect();
-    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    // `v` lays the text out for a virtual viewport (video export): { W, H, cx, cy, fs }
+    const W = v ? v.W : innerWidth, H = v ? v.H : innerHeight;
+    let cx, cy;
+    if (v) { cx = v.cx; cy = v.cy; } else {
+      const range = document.createRange(); range.selectNodeContents(el);
+      const rects = [...range.getClientRects()];
+      const box = rects.length ? rects[0] : el.getBoundingClientRect();
+      cx = box.left + box.width / 2; cy = box.top + box.height / 2;
+    }
     const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
-    const fs = parseFloat(cs.fontSize), scale = 2;
+    const fs = v ? v.fs : parseFloat(cs.fontSize), scale = 2;
     x.font = `${cs.fontStyle} ${cs.fontWeight} ${fs * scale}px ${cs.fontFamily}`;
     const m = x.measureText(text);
     const wCss = m.width / scale;

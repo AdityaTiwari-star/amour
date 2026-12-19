@@ -16,6 +16,7 @@ import { THEMES, ThemeController } from './themes.js';
 import { createNameParticles } from './render/nameParticles.js';
 import { createParticles } from './render/particles.js';
 import { CameraRig, MAX_ZOOM, FRAME, HOME_EL } from './interaction/cameraRig.js';
+import { initShare, drawCaption } from './share.js';
 import { DURATION, STAGES, timelinePose, stageIndex, stageProgress } from './timeline.js';
 
 const $ = (s) => document.querySelector(s);
@@ -151,7 +152,7 @@ async function boot() {
   for (let i = 0; i < layout.count; i++) bySurface[layout.inst.sid[i]].push(i);
 
   // ── state ───────────────────────────────────────────────────────────────
-  const state = { t: reduced ? DURATION : 0, playing: !reduced, mode: 'timeline', tour: false, tourIdx: 0, tourClock: 0, idle: 99, heroOffset: 0, spin: 0 };
+  const state = { t: reduced ? DURATION : 0, playing: !reduced, mode: 'timeline', tour: false, tourIdx: 0, tourClock: 0, idle: 99, heroOffset: 0, spin: 0, langBase: 0, lang: -1 };
   const ui = { nav: $('nav'), toggle: $('#toggle'), reset: $('#reset'), tourBtn: $('#tour'), footer: $('footer'), spans: [...document.querySelectorAll('footer span')], ded: $('#dedication'), seal: $('#seal'), zoomRead: $('#zoomRead'), tip: $('#tip') };
 
   const mark = $('#mark');
@@ -159,16 +160,22 @@ async function boot() {
 
   // dedication (customisable: ?dedication=…, or click it once the rose has bloomed)
   const saved = (() => { try { return localStorage.getItem('amour.dedication'); } catch { return null; } })();
-  ui.ded.textContent = params.get('dedication') || saved || DEDICATION;
+  const received = { to: (params.get('to') || '').slice(0, 40), from: (params.get('from') || '').slice(0, 40) };
+  const isGift = !!(received.to || received.from);
+  ui.ded.textContent = (params.get('dedication') || (isGift ? '' : saved) || (received.to ? `For ${received.to}` : DEDICATION)).slice(0, 120);
+  { const l = parseInt(params.get('lang') || '', 10); if (l >= 0 && l < atlas.info.length) { state.langBase = l; state.lang = l; } }
 
+  // the size everything renders at: the window, or a fixed size while a video / postcard is being made
+  const view = { w: innerWidth, h: innerHeight };
+  let rec = null;   // a video export in progress
   function resize() {
-    renderer.setSize(innerWidth, innerHeight, false);
-    composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight); backdrop.resize(renderer, bgScale);
-    backdrop.material.uniforms.uAspect.value = innerWidth / innerHeight;
-    rig.resize(innerWidth / innerHeight);
+    renderer.setSize(view.w, view.h, false);
+    composer.setPixelRatio(pixelRatio); composer.setSize(view.w, view.h); backdrop.resize(renderer, bgScale);
+    backdrop.material.uniforms.uAspect.value = view.w / view.h;
+    rig.resize(view.w / view.h);
     dust.material.uniforms.uScale.value = pixelRatio;
   }
-  addEventListener('resize', () => { resize(); nameFx.setText(ui.ded); if (state.mode === 'timeline') applyTimelineCamera(); });
+  addEventListener('resize', () => { if (rec) return; view.w = innerWidth; view.h = innerHeight; resize(); nameFx.setText(ui.ded); if (state.mode === 'timeline') applyTimelineCamera(); });
 
   // ── hero phrases for the opening drift (positions in front of the very first camera view) ───────────
   const FO = [[0, 0], [.49, .4], [-.56, -.32], [-.36, .56], [.42, -.57], [-.64, .17], [.68, -.12], [.06, -.69], [-.03, .71]];
@@ -185,7 +192,7 @@ async function boot() {
     const half = (k) => { const D = depth(k), hh = D * fov; return [D, hh, hh * cam.aspect]; };
     const starts = FO.map(([x, y], k) => { const [D, hh, hw] = half(k); return cam.position.clone().addScaledVector(z, -D).addScaledVector(r, x * hw * 0.88).addScaledVector(u, y * hh * 0.8); });
     rig.setPose(save, false);
-    flower.setHeroes(state.heroOffset, (k) => ({
+    flower.setHeroes(state.heroOffset * 9 + state.langBase, (k) => ({
       start: starts[k].toArray(),
       width: (k === 0 ? 0.52 : 0.34) * half(k)[2] * (cam.aspect < 0.8 ? 1.25 : 1),
       target: [Math.cos(k * 0.7 + 0.4) * 0.85, 0.05 + 0.18 * Math.sin(k), Math.sin(k * 0.7 + 0.4) * 0.85],
@@ -371,6 +378,7 @@ async function boot() {
     clearTimeout(tipTimer);
     if (i < 0) { ui.tip.classList.remove('on'); return; }
     const info = atlas.info[layout.inst.phrase[i]];
+    state.lang = layout.inst.phrase[i];
     ui.tip.textContent = info.name;
     ui.tip.style.left = `${clamp(x, 60, innerWidth - 60)}px`; ui.tip.style.top = `${y}px`;
     ui.tip.classList.add('on');
@@ -414,23 +422,125 @@ async function boot() {
   }
   ui.tourBtn.addEventListener('click', () => (state.tour ? (stopTour(), goHome()) : startTour()));
 
-  // save a high-resolution picture of the finished flower
-  $('#save').addEventListener('click', () => {
+  // ── pictures and video ──────────────────────────────────────────────────
+  const capStyle = () => {
+    const cs = getComputedStyle(ui.ded), th = themes.theme;
+    return { font: cs.fontFamily, fontStyle: cs.fontStyle, fontWeight: cs.fontWeight, color: cs.color, light: !!th.light && th.id !== 'anime', anime: th.id === 'anime', accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fe5689' };
+  };
+  const download = (blob, name) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  /** render at a fixed size and hand back a 2D canvas; the live view is restored afterwards */
+  function withView(W, H, fn) {
+    const old = { w: view.w, h: view.h, pr: pixelRatio, bg: bgScale };
+    view.w = W; view.h = H; pixelRatio = 1; bgScale = 0.75; renderer.setPixelRatio(1); resize();
+    try { return fn(); } finally {
+      view.w = old.w; view.h = old.h; pixelRatio = old.pr; bgScale = old.bg; renderer.setPixelRatio(pixelRatio); resize();
+    }
+  }
+  function clampSize(W, H) { const k = Math.min(1, maxTex / Math.max(W, H)); return [Math.round(W * k), Math.round(H * k)]; }
+  /** the finished rose, framed at home, at W×H */
+  function renderFinale(W, H) {
+    [W, H] = clampSize(W, H);
+    const sv = { t: state.t, mode: state.mode, cur: { az: rig.cur.az, el: rig.cur.el, dist: rig.cur.dist, t: rig.cur.t.clone() }, goal: { az: rig.goal.az, el: rig.goal.el, dist: rig.goal.dist, t: rig.goal.t.clone() } };
+    const out = document.createElement('canvas'); out.width = W; out.height = H;
+    withView(W, H, () => {
+      state.t = DURATION; state.mode = 'free';
+      rig.setPose({ az: sv.cur.az, el: HOME_EL, dist: rig.baseDist, t: new THREE.Vector3(0, FRAME.cy, 0) });
+      updateVisuals(0, performance.now(), true); draw();
+      out.getContext('2d').drawImage(canvas, 0, 0, W, H);
+    });
+    state.t = sv.t; state.mode = sv.mode;
+    rig.setPose(sv.cur, false); rig.goal.az = sv.goal.az; rig.goal.el = sv.goal.el; rig.goal.dist = sv.goal.dist; rig.goal.t.copy(sv.goal.t);
+    return out;
+  }
+  // Save image: exactly what is on screen, with the dedication once it has appeared
+  function saveImage() {
     const w0 = innerWidth, h0 = innerHeight;
     const scale = Math.min(3, 4096 / Math.max(w0, h0), maxTex / Math.max(w0, h0));
     const W = Math.round(w0 * scale), H = Math.round(h0 * scale);
-    renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    composer.setPixelRatio(1); composer.setSize(W, H); backdrop.resize(renderer, 0.75);
-    draw();
+    const op = parseFloat(ui.ded.style.opacity || '0');
     const out = document.createElement('canvas'); out.width = W; out.height = H;
-    const c = out.getContext('2d');
-    c.drawImage(canvas, 0, 0, W, H);
-    renderer.setPixelRatio(pixelRatio); resize();
-    out.toBlob((b) => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'amour.png'; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    });
-  });
+    withView(W, H, () => { draw(); out.getContext('2d').drawImage(canvas, 0, 0, W, H); });
+    if (op > 0.05) drawCaption(out.getContext('2d'), W, H, { text: ui.ded.textContent.trim(), alpha: op, fs: parseFloat(getComputedStyle(ui.ded).fontSize) * scale, cy: H - (h0 * 0.07 + parseFloat(getComputedStyle(ui.ded).fontSize) * 0.6) * scale, ...capStyle() });
+    out.toBlob((b) => download(b, 'amour.png'));
+  }
+
+  /** a framed postcard (4:5): the rose, then the message and who it is from */
+  function makePostcard(o) {
+    const W = 1600, H = 2000, M = 84;
+    const rose = renderFinale(W - 2 * M, Math.round((H - 2 * M) * 0.76));
+    const st = capStyle();
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const paper = st.light ? '#f6eee2' : '#0b0710';
+    x.fillStyle = paper; x.fillRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.18)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.drawImage(rose, M, M);
+    x.strokeStyle = st.accent; x.globalAlpha = 0.55; x.lineWidth = 3; x.strokeRect(M - 14, M - 14, W - 2 * M + 28, rose.height + 28); x.globalAlpha = 1;
+    const ink = st.light ? '#2b1424' : '#ffe6ef', soft = st.light ? '#7a4a6e' : '#d9a9bd';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    const y0 = M + rose.height + 28;
+    if (o.to) { x.font = `italic 400 44px ${st.font}`; x.fillStyle = soft; x.fillText(`for ${o.to}`, W / 2, y0 + 70); }
+    drawCaption(x, W, H, { text: o.text, alpha: 1, fs: 76, cy: y0 + (o.to ? 175 : 150), ...st, color: ink, glow: false, maxW: W * 0.82 });
+    if (o.from) { x.font = `italic 400 46px ${st.font}`; x.fillStyle = soft; x.fillText(`— ${o.from}`, W / 2, y0 + (o.to ? 275 : 255)); }
+    x.font = `400 24px ${st.font}`; x.fillStyle = soft; x.globalAlpha = 0.8; x.letterSpacing = '9px';
+    x.fillText('A ROSE OF “I LOVE YOU” IN 117 LANGUAGES', W / 2, H - 58);
+    return new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
+  }
+
+  /** a story-sized video of the 20-second bloom, ending on the message */
+  function recordVideo(o) {
+    if (rec) return null;
+    if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return null;
+    const mime = [o.mime, 'video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => m && MediaRecorder.isTypeSupported(m));
+    if (!mime) return null;
+    const [W, H] = clampSize(o.w, o.h);
+    const prev = { ded: ui.ded.textContent, w: view.w, h: view.h, pr: pixelRatio, bg: bgScale, playing: state.playing };
+    if (o.text) ui.ded.textContent = o.text;
+    const fs = Math.min(W * 0.06, H * 0.04), cy = H * 0.9;
+    const st = capStyle();
+    view.w = W; view.h = H; pixelRatio = 1; bgScale = 0.5; renderer.setPixelRatio(1);
+    const vc = document.createElement('canvas'); vc.width = W; vc.height = H;
+    const chunks = [];
+    const mr = new MediaRecorder(vc.captureStream(30), { mimeType: mime, videoBitsPerSecond: W * H > 1e6 ? 9e6 : 5e6 });
+    mr.onerror = (e) => console.warn('recorder error', e.error?.message || e);
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec = { vc, ctx: vc.getContext('2d'), mr, W, H, fs, cy, st, text: ui.ded.textContent.trim(), from: o.from || '', to: o.to || '', hold: o.hold ?? 3.4, total: DURATION - (o.startT || 0) + (o.hold ?? 3.4), spent: 0, cancelled: false, onProgress: o.onProgress, onDone: o.onDone };
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+    mr.onstop = () => {
+      const r = rec; rec = null;
+      view.w = prev.w; view.h = prev.h; pixelRatio = prev.pr; bgScale = prev.bg; renderer.setPixelRatio(pixelRatio);
+      ui.ded.textContent = prev.ded; resize(); nameFx.setText(ui.ded); nameFx.last = ui.ded.textContent.trim();
+      state.mode = 'free'; state.t = DURATION; state.playing = true; syncToggle(); goHome();
+      const blob = new Blob(chunks, { type: mime.split(';')[0] });
+      if (!r.cancelled && blob.size) { download(blob, `amour-${W > H ? 'wide' : 'story'}.${ext}`); }
+      r.onDone?.({ ok: !r.cancelled && blob.size > 0, bytes: blob.size, mime, w: W, h: H, blob });
+    };
+    resize();
+    nameFx.setText(ui.ded, { W, H, cx: W / 2, cy, fs });
+    state.heroOffset--; replay(); state.t = o.startT || 0; applyTimelineCamera();
+    mr.start(250);
+    return { cancel() { if (rec && !rec.cancelled) { rec.cancelled = true; rec.mr.stop(); } }, mime, w: W, h: H };
+  }
+  function recFrame(dt, domOp) {
+    const r = rec; if (!r || r.cancelled) return;
+    const x = r.ctx; x.drawImage(canvas, 0, 0, r.W, r.H);
+    const t = state.t;
+    drawCaption(x, r.W, r.H, { text: r.text, alpha: domOp, fs: r.fs, cy: r.cy, ...r.st });
+    const fa = smoothstep(19.6, 20.6, t) * (t >= DURATION ? 1 : 0.999);
+    if (r.from && fa > 0.01) { x.save(); x.globalAlpha = fa; x.font = `italic 400 ${r.fs * 0.62}px ${r.st.font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = r.st.color; x.shadowColor = r.st.light ? '#fff' : r.st.accent; x.shadowBlur = r.fs * 0.3; x.fillText(`— ${r.from}`, r.W / 2, r.cy + r.fs * 1.25); x.restore(); }
+    if (r.to && t < 5.5) {
+      const a = smoothstep(0.6, 1.8, t) * (1 - smoothstep(4.2, 5.4, t));
+      x.save(); x.globalAlpha = a; x.font = `italic 400 ${r.fs * 1.05}px ${r.st.font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = r.st.color; x.shadowColor = r.st.light ? '#fff' : r.st.accent; x.shadowBlur = r.fs * 0.4;
+      x.fillText(`for ${r.to}`, r.W / 2, r.H * 0.46); x.restore();
+    }
+    r.spent += dt;
+    if (t >= DURATION) r.hold -= dt;
+    r.onProgress?.(Math.min(1, r.spent / r.total));
+    if (r.hold <= 0) r.mr.stop();
+  }
 
   // pause / play / replay
   function syncToggle() {
@@ -478,6 +588,24 @@ async function boot() {
     if (e.key === '0' || e.key === 'Escape') goHome();
   });
 
+  // ── a rose that was sent to you ──────────────────────────────────────────
+  const greetEl = $('#greet'), fromEl = $('#fromLine');
+  if (isGift) {
+    document.body.classList.add('gift');
+    greetEl.textContent = received.to ? `For ${received.to}` : 'A rose for you';
+    $('span', fromEl).textContent = received.from ? `— ${received.from}` : '';
+    document.title = received.from ? `A rose from ${received.from} — Amour` : 'A rose for you — Amour';
+  }
+  function giftUi(t) {
+    greetEl.style.opacity = state.mode === 'timeline' && !rec ? smoothstep(0.6, 1.8, t) * (1 - smoothstep(4.2, 5.6, t)) : 0;
+    const show = t >= 19.8 && !rec;
+    fromEl.classList.toggle('show', show);
+  }
+  const share = initShare({
+    themes: THEMES, getTheme: () => themes.theme.id, chooseLook: (i, a) => { chooseLook(i, a); }, getText: () => ui.ded.textContent.trim(), defaultText: DEDICATION,
+    getLang: () => state.lang, saveImage, makePostcard, recordVideo, download, isMobile: coarse,
+  });
+
   // ── main loop ───────────────────────────────────────────────────────────
   resize();
   nameFx.setText(ui.ded); nameFx.last = ui.ded.textContent.trim();
@@ -501,33 +629,13 @@ async function boot() {
     if (Math.abs(q.bg - bgScale) > 0.01) { bgScale = q.bg; backdrop.resize(renderer, bgScale); }
     if (Math.abs(q.pr - pixelRatio) > 0.01) { pixelRatio = q.pr; renderer.setPixelRatio(pixelRatio); resize(); }
   }
-  let lastClock = 0, finK = 0;
+  let lastClock = 0, finK = 0, lastDomOp = 0;
   const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _z = new THREE.Vector3(), _L = new THREE.Vector3(), _tc = new THREE.Vector3();
   let last = performance.now(), slow = 0, lastStage = -1, lastProgress = -1, lastReadout = '';
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (state.playing) state.t = Math.min(DURATION, state.t + dt);
+  // everything that depends on time: theme blend, flower + backdrop uniforms, sweep (`still` = a posed frame for a picture)
+  function updateVisuals(dt, now, still) {
     const t = state.t;
-
-    if (state.mode === 'timeline') {
-      applyTimelineCamera();
-      if (t >= DURATION && state.playing) { state.mode = 'free'; state.idle = 99; }
-    } else {
-      state.idle += dt;
-      // slow turn while nobody is inspecting the flower
-      const want = state.playing && !state.tour && !reduced && !rig.dragging && rig.zoom < 1.06 && state.idle > 2.4 ? 1 : 0;
-      state.spin += (want - state.spin) * (1 - Math.exp(-dt * 1.4));
-      const da = state.spin * dt * 0.075;
-      rig.goal.az += da; rig.cur.az += da;
-      if (state.tour) {
-        state.tourClock += dt;
-        if (state.tourClock > 5.8) { state.tourClock = 0; state.tourIdx = (state.tourIdx + 1) % waypoints.length; rig.setGoal(waypoints[state.tourIdx]); }
-      }
-      rig.update(dt, interactive() ? caster : null);
-    }
-
     themes.update(dt);
-    maybeHint(t);
     flower.uniforms.uMotion.value = reduced ? 0 : 1;
     // opening: rise out of the dark (only on the timeline, and never when the user scrubs or has reduced motion)
     const rise = state.mode === 'timeline' && !reduced ? smoothstep(0, 2.2, t) : 1;
@@ -566,8 +674,34 @@ async function boot() {
       u.uWarm.value = smoothstep(2, 9, t);
       u.uClock.value = clock;
       backdrop.copy.uniforms.uClock.value = clock; backdrop.copy.uniforms.uGrain.value = 1 / (140 - 80 * themes.anime);
-      u.uSize.value = Math.max(0.2, 0.46 * Math.min(1, 1.55 * rig.zoom * 0.42 + 0.35)) * (innerHeight > innerWidth ? 1.15 : 1);
+      u.uSize.value = Math.max(0.2, 0.46 * Math.min(1, 1.55 * rig.zoom * 0.42 + 0.35)) * (view.h > view.w ? 1.15 : 1);
     }
+  }
+  function frame(now) {
+    const dt = Math.max(0, Math.min(rec ? 0.1 : 0.05, (now - last) / 1000)); last = now;
+    if (state.playing) state.t = Math.min(DURATION, state.t + dt);
+    const t = state.t;
+
+    if (state.mode === 'timeline') {
+      applyTimelineCamera();
+      if (t >= DURATION && state.playing) { state.mode = 'free'; state.idle = 99; }
+    } else {
+      state.idle += dt;
+      // slow turn while nobody is inspecting the flower
+      const want = state.playing && !state.tour && !reduced && !rig.dragging && rig.zoom < 1.06 && state.idle > 2.4 ? 1 : 0;
+      state.spin += (want - state.spin) * (1 - Math.exp(-dt * 1.4));
+      const da = state.spin * dt * 0.075;
+      rig.goal.az += da; rig.cur.az += da;
+      if (state.tour) {
+        state.tourClock += dt;
+        if (state.tourClock > 5.8) { state.tourClock = 0; state.tourIdx = (state.tourIdx + 1) % waypoints.length; rig.setGoal(waypoints[state.tourIdx]); }
+      }
+      rig.update(dt, interactive() ? caster : null);
+    }
+
+    maybeHint(t);
+    const clock = reduced ? 0 : now / 1000;
+    updateVisuals(dt, now, false);
     draw();
 
     // interface
@@ -591,7 +725,10 @@ async function boot() {
       if (!lightTheme) nu.uColor.value.lerp(_white, 0.35);
       ui.seal.classList.toggle('show', themes.theme.id === 'ink' && t >= 19.4);
       ui.ded.style.opacity = domOp;
+      lastDomOp = domOp;
     }
+    if (rec) recFrame(dt, lastDomOp);
+    if (isGift) giftUi(t, lastDomOp);
     ui.ded.classList.toggle('editable', t >= 19.5);
     const z = rig.zoom;
     const read = z > 1.05 ? `×${z < 10 ? z.toFixed(1) : Math.round(z)}` : '';
@@ -600,7 +737,7 @@ async function boot() {
     ui.reset.hidden = !off;
 
     // quality governor: keeps motion fluid by trading resolution and glow for frame time (and winning them back when there is headroom)
-    {
+    if (!rec) {
       const raw = Math.min(0.25, (now - lastRaw) / 1000); lastRaw = now;
       if (now > 3500 && raw > 0) frameMs += (raw * 1000 - frameMs) * 0.06;
       qCool -= raw;
@@ -622,7 +759,7 @@ async function boot() {
   window.amour = {
     layout, atlas, garden, rig, state, quality,
     setSweep(k) { finK = k; },
-    themes, setTheme(id) { themes.set(THEMES.findIndex((x) => x.id === id), true); },
+    share, makePostcard, recordVideo, renderFinale, themes, setTheme(id) { themes.set(THEMES.findIndex((x) => x.id === id), true); },
     setTime(t) { state.t = t; state.playing = false; syncToggle(); if (state.mode === 'timeline') applyTimelineCamera(); },
     freeCam(p) { state.mode = 'free'; state.playing = false; rig.setPose({ az: p.az, el: p.el, dist: rig.baseDist / p.zoom, t: new THREE.Vector3(...p.target) }); syncToggle(); },
     focus(i) { const o = i * 4, a = layout.arrays; return [a.oB[o], a.oB[o + 1], a.oB[o + 2]]; },

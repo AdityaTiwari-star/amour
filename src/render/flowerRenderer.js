@@ -119,14 +119,14 @@ export class FlowerRenderer {
    * Pick nine "hero" phrases for the opening drift. They are real instances of the flower, so they travel to
    * their true petal positions. `offset` rotates the choice on every replay.
    */
-  setHeroes(offset, anchorsFor) {
+  setHeroes(base, anchorsFor) {
     const { inst, arrays } = this.layout;
     const { tim, fl } = arrays;
     if (this._heroes) for (const i of this._heroes) tim[i * 4 + 2] = 0;
     const heroes = [];
     const nLang = this.atlas.info.length;
     for (let k = 0; k < 9; k++) {
-      const phrase = (k + offset * 9) % nLang;
+      const phrase = (k + base) % nLang;
       const a = anchorsFor(k);
       let best = -1, bd = Infinity;
       for (let i = 0; i < this.layout.count; i++) {
