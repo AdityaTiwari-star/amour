@@ -1,5 +1,5 @@
 import { launch } from './harness.mjs';
-const ids = ['noir'];
+const ids = ['crossing','rose','train','bow','ink','neon','crimson','lake'];
 const { browser, page, logs } = await launch({ width: 1280, height: 720 });
 await page.goto('http://localhost:5173/?quality=desktop', { waitUntil: 'load' });
 await page.waitForFunction(() => window.amour, null, { timeout: 120000 });

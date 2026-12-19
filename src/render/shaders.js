@@ -280,3 +280,47 @@ void main(){
   } else gl_FragColor = vec4(0.);
 }
 `;
+
+// a soft solid body behind the words, so the rose does not look hollow (same geometry as the depth shell)
+export const fillVertex = /* glsl */ `
+precision highp float;
+precision highp int;
+${POSE}
+attribute vec3 posC;
+attribute float sid;
+uniform float uPetals;
+varying float vAct, vLeaf;
+varying vec3 vPos;
+void main(){
+  int s = int(sid + .5);
+  vec3 p = arcBlend(posC, position, bloomOf(s), uHinge[s]);
+  vAct = uSurf[s].z;
+  vLeaf = step(uPetals - .5, sid);
+  p = sway(p);
+  vPos = p;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+}
+`;
+
+export const fillFragment = /* glsl */ `
+precision highp float;
+uniform float uTime, uFade, uToon;
+uniform vec3 uP[4];
+uniform vec3 uLeafTint, uLightDir, uFill;
+varying float vAct, vLeaf;
+varying vec3 vPos;
+void main(){
+  if (uTime < vAct) discard;
+  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+  float l = abs(dot(n, uLightDir));
+  float tone = .16 + .56 * l;
+  tone = mix(tone, floor(tone * 3. + .5) / 3., uToon * .6);
+  vec3 col;
+  if (vLeaf < .5) col = mix(uP[0], uP[1], clamp(tone * 1.25, 0., 1.));
+  else col = mix(vec3(.02, .24, .13), vec3(.22, .66, .42), tone) * uLeafTint;
+  col = mix(col * uFill.x, vec3(1.), uFill.y * (.85 + .3 * l - .15));
+  float a = uFill.z * uFade * smoothstep(vAct, vAct + 1.6, uTime);
+  if (vLeaf > .5) a *= .8 * smoothstep(-1.9, -.9, vPos.y);
+  gl_FragColor = vec4(col, a);
+}
+`;

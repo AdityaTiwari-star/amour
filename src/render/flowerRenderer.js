@@ -3,7 +3,7 @@
  * No per-phrase meshes, no DOM, no CPU work while the camera moves.
  */
 import * as THREE from 'three';
-import { MAX_SURFACES, textVertex, textFragment, shellVertex, shellFragment } from './shaders.js';
+import { MAX_SURFACES, textVertex, textFragment, shellVertex, shellFragment, fillVertex, fillFragment } from './shaders.js';
 import { buildShell } from '../flower/shell.js';
 import { PETALS } from '../flower/garden.js';
 
@@ -49,6 +49,7 @@ export class FlowerRenderer {
       uAtlas: { value: atlas.texture },
       uAtlasSize: { value: new THREE.Vector2(atlas.width, atlas.height) },
       uDebug: { value: debugShell ? 1 : 0 },
+      uPetals: { value: PETALS }, uFill: { value: new THREE.Vector3(.34, 0, .6) },
     };
     this.uniforms = uniforms;
 
@@ -99,8 +100,17 @@ export class FlowerRenderer {
     this.shell.frustumCulled = false;
     this.shell.renderOrder = 1;
 
+    // the petals' body: tinted surfaces between the depth shell and the words
+    this.fillMaterial = new THREE.ShaderMaterial({
+      uniforms, vertexShader: fillVertex, fragmentShader: fillFragment, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, depthTest: true,
+    });
+    this.fill = new THREE.Mesh(sg, this.fillMaterial);
+    this.fill.frustumCulled = false;
+    this.fill.renderOrder = 1.5;
+
     this.group = new THREE.Group();
-    this.group.add(this.shell, this.text);
+    this.group.add(this.shell, this.fill, this.text);
     atlas.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
 
@@ -150,6 +160,6 @@ export class FlowerRenderer {
 
   dispose() {
     this.text.geometry.dispose(); this.shell.geometry.dispose();
-    this.textMaterial.dispose(); this.shellMaterial.dispose(); this.atlas.texture.dispose();
+    this.textMaterial.dispose(); this.shellMaterial.dispose(); this.fillMaterial.dispose(); this.atlas.texture.dispose();
   }
 }
