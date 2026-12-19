@@ -50,6 +50,46 @@ export function createBackdrop() {
         return step(.965, sh) * smoothstep(.5, .0, length(fract(sp) - .5)) * (.55 + .45 * sin(uClock * tw + sh * 80.));
       }
 
+      // ── life in the background: birds, shooting stars, fireflies ──────────────────────────────
+      float birdShape(vec2 q, float flap){
+        float w = abs(q.x);
+        float yw = w * (.55 * sin(flap) + .22);
+        return smoothstep(.12, .03, abs(q.y - yw)) * (1. - smoothstep(.8, 1., w));
+      }
+      // a loose V of five birds crossing at height y0 (speed < 0 flies right to left)
+      float flock(vec2 p, float y0, float speed, float phase, float size){
+        if (abs(p.y - y0) > size * 8.) return 0.;
+        float head = (fract(uClock * speed + phase) * 1.5 - .25) * uAspect;
+        float m = 0.;
+        for (int i = 0; i < 5; i++) {
+          float k = float(i) - 2.;
+          vec2 bp = vec2(head - abs(k) * 2.4 * size * sign(speed), y0 + k * size * .9 + .006 * sin(uClock * .7 + k));
+          m = max(m, birdShape((p - bp) / size, uClock * 7. + float(i) * 1.3 + phase * 20.));
+        }
+        return m;
+      }
+      float shootingStar(vec2 p, float seed){
+        float per = 9.;
+        float tt = uClock / per + seed;
+        float ph = fract(tt), idx = floor(tt);
+        if (ph > .10) return 0.;
+        float s = ph / .10;
+        vec2 st = vec2((.25 + .65 * hash(vec2(idx, seed))) * uAspect, .62 + .32 * hash(vec2(idx, seed + 3.)));
+        vec2 dir = normalize(vec2(-1., -.42));
+        vec2 q = p - (st + dir * s * .55);
+        float al = dot(q, -dir), ac = dot(q, vec2(-dir.y, dir.x));
+        float tail = step(0., al) * exp(-al * 16.) * exp(-pow(ac / .0016, 2.));
+        return (tail + exp(-dot(q, q) * 90000.) * 2.) * sin(s * 3.14159);
+      }
+      float fireflies(vec2 p, float dens){
+        vec2 g = p * dens, id = floor(g); float h = hash(id);
+        if (h < .5) return 0.;
+        vec2 c = id + .5 + .3 * vec2(sin(uClock * .6 + h * 30.), cos(uClock * .5 + h * 47.));
+        float d = length(g - c) / dens;
+        float blink = pow(.5 + .5 * sin(uClock * 1.3 + h * 60.), 3.);
+        return (exp(-d * d * 70000.) + exp(-d * d * 4000.) * .25) * blink;
+      }
+
       // 1 ─ comet night: violet horizon, milky way, a two-tailed comet, two figures on a ridge
       vec3 sceneComet(){
         float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
@@ -62,11 +102,14 @@ export function createBackdrop() {
         vec2 h = vec2(.30 * uAspect + .02 * sin(uClock * .12), .79);
         vec2 d = normalize(vec2(1., .30)); vec2 q = p - h;
         float al = dot(q, d), ac = dot(q, vec2(-d.y, d.x));
-        float t1 = step(0., al) * exp(-al * 2.0) * exp(-pow(ac / (.010 + .05 * al), 2.));
+        float fl = 1. + .1 * sin(uClock * 2.2 + al * 28.);
+        float t1 = step(0., al) * exp(-al * 2.0) * exp(-pow(ac / ((.010 + .05 * al) * fl), 2.));
         float t2 = step(0., al) * exp(-al * 2.8) * exp(-pow((ac - .035 * al) / (.008 + .032 * al), 2.));
         sky += vec3(.45, .68, 1.) * t1 * 1.5 + vec3(1., .5, .28) * t2 * 1.2;
-        sky += vec3(1., .92, .8) * exp(-length(q) * 70.) * 3. + vec3(.6, .72, 1.) * exp(-length(q) * 16.) * .55;
-        float ridge = .11 + .04 * sin(p.x * 3.1 + 1.) + .025 * sin(p.x * 7. + 2.);
+        sky += vec3(1., .92, .8) * exp(-length(q) * 70.) * 3. * (1. + .15 * sin(uClock * 3.)) + vec3(.6, .72, 1.) * exp(-length(q) * 16.) * .55;
+        sky += (vec3(1., .96, .9) * (shootingStar(p, .0) + shootingStar(p, .5))) * smoothstep(.3, .6, y);
+        sky += vec3(.9, 1., .5) * fireflies(p, 15.) * smoothstep(.0, .05, y) * smoothstep(.26, .1, y) * .9;
+        float ridge = .11 + .04 * sin(p.x * 3.1 + 1.) + .025 * sin(p.x * 7. + 2.) + .0028 * sin(p.x * 70. + uClock * 1.7) * smoothstep(.0, .5, y);
         vec3 col = mix(sky, vec3(.008, .01, .035), smoothstep(.003, -.003, y - ridge));
         float rg = .11 + .04 * sin(.30 * uAspect * 3.1 + 1.) + .025 * sin(.30 * uAspect * 7. + 2.);
         float rg2 = .11 + .04 * sin(.345 * uAspect * 3.1 + 1.) + .025 * sin(.345 * uAspect * 7. + 2.);
@@ -78,28 +121,38 @@ export function createBackdrop() {
       vec3 sceneCrossing(){
         float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
         vec3 sky = mix(vec3(.95, .98, 1.), vec3(.58, .78, .97), smoothstep(.15, 1., y));
-        float cl = vnoise(vec2(p.x * 3. + uClock * .01, y * 8.)) * .7 + vnoise(p * 9.) * .3;
+        float cl = vnoise(vec2(p.x * 3. + uClock * .02, y * 8.)) * .7 + vnoise(p * 9.) * .3;
         sky = mix(sky, vec3(1.), smoothstep(.55, .85, cl) * smoothstep(.3, .8, y) * .7);
         // blossom canopy in the top corners
         float side = smoothstep(.22, .5, abs(vUv.x - .5));
-        float cn = vnoise(p * 7.) * .6 + vnoise(p * 17.) * .4;
+        vec2 pc = p + vec2(.012 * sin(uClock * .5 + p.y * 3.), .006 * sin(uClock * .4 + p.x * 2.));
+        float cn = vnoise(pc * 7.) * .6 + vnoise(pc * 17.) * .4;
         float canopy = smoothstep(.55, .62, y + .16 * cn + .04 * (side - 1.)) * side;
         vec3 bl = mix(vec3(.93, .55, .70), vec3(1., .80, .88), smoothstep(.3, .8, cn));
         bl = mix(bl, vec3(1., .93, .96), smoothstep(.72, .85, vnoise(p * 26.)) * .8);
         sky = mix(sky, bl, canopy);
+        sky = mix(sky, vec3(.35, .40, .58), flock(p, .62, .012, .1, .012) * .8);
         // ground, rails, barrier, signal, wires
         vec3 col = sky;
         float gy = .15 + .01 * sin(p.x * 4.);
         col = mix(col, vec3(.34, .36, .50), smoothstep(.003, -.003, y - gy));
         col = mix(col, vec3(.16, .17, .26), smoothstep(.003, -.003, abs(y - (gy - .045)) - .006));
-        float bar = smoothstep(.002, -.002, abs(y - (gy + .075)) - .008);
+        float cyc = fract(uClock / 26.);
+        float lowered = smoothstep(.0, .05, cyc) * (1. - smoothstep(.44, .5, cyc));
+        float bar = smoothstep(.002, -.002, abs(y - (gy + .075 + (1. - lowered) * .13 * smoothstep(.25, .6, vUv.x))) - .008);
         float stripe = step(.5, fract(p.x * 9.));
         col = mix(col, mix(vec3(.95, .95, .98), vec3(.86, .12, .16), stripe), bar * step(.46, vUv.x));
         vec2 sg = p - vec2(.90 * uAspect, gy + .12);
         col = mix(col, vec3(.13, .14, .2), smoothstep(.003, -.003, abs(sg.x) - .006) * step(-.01, sg.y) * step(sg.y, .22));
-        float flash = step(0., sin(uClock * 5.5));
+        float flash = step(0., sin(uClock * 5.5)) * lowered;
         vec2 l1 = sg - vec2(-.014, .19), l2 = sg - vec2(.014, .19);
-        col += vec3(1., .12, .1) * (exp(-dot(l1, l1) * 4500.) * flash + exp(-dot(l2, l2) * 4500.) * (1. - flash)) * 1.6;
+        col += vec3(1., .12, .1) * (exp(-dot(l1, l1) * 4500.) * flash + exp(-dot(l2, l2) * 4500.) * (lowered - flash)) * 1.6;
+        // a commuter train crosses while the barrier is down
+        float ts = clamp((cyc - .08) / .3, 0., 1.);
+        float tx = mix(-.45, 1.45, ts) * uAspect;
+        float inTr = step(p.x, tx) * step(tx - .5 * uAspect, p.x) * step(.0, ts) * step(ts, .999) * smoothstep(.003, -.003, abs(y - (gy + .03)) - .028);
+        float twin = step(.45, fract((tx - p.x) * 16.)) * step(abs(y - (gy + .043)), .011);
+        col = mix(col, mix(vec3(.18, .20, .30), vec3(1., .88, .55), twin), inTr);
         col = mix(col, vec3(.2, .2, .28), exp(-pow((y - (.80 + .025 * sin(p.x * 2.6))) / .0018, 2.)) * .75);
         float fm = figureMask(p, vec2(.20 * uAspect, gy - .02), .20, 0.);
         return mix(col, vec3(.10, .08, .18), fm);
@@ -125,19 +178,23 @@ export function createBackdrop() {
           col = skyT(yy) * .8 + vec3(.0, .05, .08);
           col += vec3(1., .85, .7) * smoothstep(.55, 1., sin(y * 520. + vnoise(p * 30.) * 6. + uClock * .4)) * .05 * (hz - y) * 6.;
         }
-        // the train (a loco and carriages with gaps) and its reflection
+        // the train (a loco and carriages with gaps) glides across the plain; its reflection follows
+        float trx = (fract(uClock / 55. + .35) * 1.9 - .55) * uAspect;
         for (int k = 0; k < 2; k++) {
           float rf = k == 0 ? 1. : -1.;
           float ty = hz + rf * .032;
-          float cx = p.x / uAspect * 9. + uClock * .05;
+          float cx = (trx - p.x) / uAspect * 9.;
           float car = step(.1, fract(cx));
-          float inT = smoothstep(.003, -.003, abs(y - ty) - .013) * step(.10, vUv.x) * step(vUv.x, .90) * car;
-          float roof = smoothstep(.002, -.002, abs(y - (ty + rf * .0115)) - .0032) * step(.10, vUv.x) * step(vUv.x, .90) * car;
+          float within = step(p.x, trx) * step(trx - .55 * uAspect, p.x);
+          float inT = smoothstep(.003, -.003, abs(y - ty) - .013) * within * car;
+          float roof = smoothstep(.002, -.002, abs(y - (ty + rf * .0115)) - .0032) * within * car;
           float win = step(.45, fract(cx * 5.)) * step(abs(y - ty), .0052) * step(-.003, (y - ty) * rf + .004);
           vec3 tc = mix(vec3(.05, .04, .10), vec3(1., .80, .42), win);
           col = mix(col, tc, inT * (k == 0 ? 1. : .5));
           col = mix(col, vec3(.03, .025, .07), roof * (k == 0 ? 1. : .5));
         }
+        col = mix(col, vec3(.10, .06, .18), flock(p, .70, -.016, .3, .013) * .75);
+        if (y < hz) col += vec3(1., .92, .75) * pow(hash(floor(vec2(p.x * 260., y * 190.)) + floor(uClock * 2.5)), 170.) * (hz - y) * 60.;
         // lanterns on posts standing in the water
         for (int i = 0; i < 6; i++) {
           float fi = float(i);
@@ -146,7 +203,7 @@ export function createBackdrop() {
           float post = smoothstep(.003, -.003, abs(p.x - px) - .0018) * step(hz - .05, y) * step(y, hz + .07 + .01 * fi);
           col = mix(col, vec3(.06, .05, .12), post);
           vec2 lq = p - vec2(px, hz + .075 + .01 * fi);
-          col += vec3(1., .72, .35) * (exp(-dot(lq, lq) * 9000.) * 1.6 + exp(-dot(lq, lq) * 700.) * .22);
+          col += vec3(1., .72, .35) * (exp(-dot(lq, lq) * 9000.) * 1.6 + exp(-dot(lq, lq) * 700.) * .22) * (.82 + .18 * sin(uClock * 7. + fi * 3.1 + hash(vec2(fi, 8.)) * 6.) * sin(uClock * 2.3 + fi));
         }
         float fm = figureMask(p, vec2(.80 * uAspect, .03), .21, 1.);
         col = mix(col, vec3(.03, .03, .09), smoothstep(.0, .06, .06 - y) * .0);
@@ -161,6 +218,9 @@ export function createBackdrop() {
         float st = vnoise(vec2(p.x * .9 + uClock * .005, y * 26.));
         sky = mix(sky, vec3(.05, .0, .02), smoothstep(.62, .72, st) * smoothstep(.12, .5, y) * .6);
         sky += vec3(1., .75, .5) * exp(-length((p - vec2(.7 * uAspect, .3)) * vec2(.6, 1.)) * 3.2) * .22;
+        sky *= .93 + .07 * sin(uClock * .8);
+        sky = mix(sky, vec3(.04, .0, .03), flock(p, .50, .020, .2, .011) * .9);
+        sky += vec3(1., .6, .3) * pow(hash(floor(vec2(p.x * 90., (p.y - uClock * .03) * 90.))), 40.) * smoothstep(.1, .35, y) * 6.;
         vec3 col = sky;
         float sk = .10 + .09 * step(.55, hash(vec2(floor(p.x * 26.), 1.))) + .05 * hash(vec2(floor(p.x * 26.), 6.)) + .03 * sin(p.x * 3.);
         col = mix(col, vec3(.02, .0, .02), smoothstep(.003, -.003, y - sk));
@@ -172,6 +232,8 @@ export function createBackdrop() {
           float arms = smoothstep(.002, -.002, abs(y - (th - .05)) - .003) * step(abs(p.x - tx), .045);
           col = mix(col, vec3(.02, .0, .02), max(body * step(.5, fract(y * 55. + fi)), arms));
           col = mix(col, vec3(.02, .0, .02), smoothstep(.002, -.002, abs(p.x - tx) - .0035) * step(y, th));
+          vec2 bq = p - vec2(tx, th + .006);
+          col += vec3(1., .15, .1) * exp(-dot(bq, bq) * 40000.) * step(0., sin(uClock * 2.2 + fi * 2.1)) * 1.4;
         }
         col = mix(col, vec3(.02, .0, .02), exp(-pow((y - (.24 + .012 * sin(p.x * 2.))) / .0016, 2.)) * .8);
         float fm = figureMask(p, vec2(.12 * uAspect, sk - .004), .20, 1.);
@@ -222,7 +284,8 @@ export function createBackdrop() {
           float disc = smoothstep(R, R - .004, mr);
           vec3 moon = mix(vec3(.98, .80, .62), vec3(1., .90, .76), smoothstep(R, 0., mr));
           sky = mix(sky, moon, disc * .96 * uGlow);
-          sky += vec3(1., .85, .7) * exp(-max(mr - R, 0.) * 9.) * .22 * uGlow * (1. - disc);
+          sky += vec3(1., .85, .7) * exp(-max(mr - R, 0.) * 9.) * .22 * (1. + .22 * sin(uClock * .7)) * uGlow * (1. - disc);
+          sky = mix(sky, vec3(.16, .06, .26), flock(vUv * vec2(uAspect, 1.), .72, .014, .0, .013) * .85);
           sky = mix(sky, vec3(1., .9, .75), smoothstep(.006, .0, abs(mr - R * 1.09)) * .5 * uGlow);
           col = mix(col, sky, uSA.x);
         }
@@ -254,6 +317,14 @@ export function createBackdrop() {
           n = mix(n, vec3(.006, .004, .018) + wcol * win * .55 * (.6 + .4 * sin(uClock + bx)), inB);
           float rx = vUv.x * uAspect * 260.;
           float rain = step(.93, hash(vec2(floor(rx), 7.))) * smoothstep(.0, .12, fract(vUv.y * 2.2 + rx * .21 + uClock * (.6 + hash(vec2(floor(rx), 2.)))));
+          for (int ci = 0; ci < 3; ci++) {
+            float fc = float(ci);
+            float lane = .30 + .14 * fc + .01 * sin(uClock * .5 + fc);
+            float hx = (fract(uClock * (.045 + .02 * fc) + fc * .37) * 1.4 - .2) * uAspect * (ci == 1 ? -1. : 1.) + (ci == 1 ? uAspect : 0.);
+            float al = (hx - vUv.x * uAspect) * (ci == 1 ? -1. : 1.);
+            float strk = step(0., al) * exp(-al * 18.) * exp(-pow((y - lane) / .0016, 2.));
+            n += mix(vec3(.2, .9, 1.), vec3(1., .2, .8), fc * .5) * (strk * 2. + exp(-(al * al + (y - lane) * (y - lane)) * 60000.) * 3.);
+          }
           n += vec3(.5, .6, 1.) * rain * .03 * smoothstep(.0, .5, y);
           vec2 md = (vUv - uCenter - vec2(0., .62 * uSize)) * vec2(uAspect, 1.);
           float mr = length(md), R = .64 * uSize;
