@@ -8,6 +8,10 @@ import { computeExposure } from './flower/exposure.js';
 import { layoutFlower } from './flower/layout.js';
 import { ShellRaycaster } from './flower/shell.js';
 import { FlowerRenderer } from './render/flowerRenderer.js';
+import { createBackdrop } from './render/backdrop.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { createParticles } from './render/particles.js';
 import { CameraRig, MAX_ZOOM, FRAME, HOME_EL } from './interaction/cameraRig.js';
 import { DURATION, STAGES, timelinePose, stageIndex, stageProgress } from './timeline.js';
@@ -61,6 +65,15 @@ async function boot() {
   const rig = new CameraRig(camera);
   const flower = new FlowerRenderer({ garden, layout, atlas, renderer, debugShell: params.has('shell') });
   scene.add(flower.group);
+  const backdrop = createBackdrop();
+  scene.add(backdrop.object);
+  // bloom: lets bright words and glints throw a halo (skipped on weak devices or with ?bloom=0)
+  let bloomOn = params.get('bloom') !== '0';
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }));
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), coarse ? 0.38 : 0.5, 0.65, 0.62);
+  composer.addPass(bloom);
+  const draw = () => (bloomOn ? composer.render() : renderer.render(scene, camera));
   const dust = createParticles(coarse ? 120 : 260, reduced);
   scene.add(dust.object);
   const caster = new ShellRaycaster(flower.shellData);
@@ -82,6 +95,8 @@ async function boot() {
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
+    composer.setPixelRatio(pixelRatio); composer.setSize(innerWidth, innerHeight);
+    backdrop.material.uniforms.uAspect.value = innerWidth / innerHeight;
     rig.resize(innerWidth / innerHeight);
     dust.material.uniforms.uScale.value = pixelRatio;
   }
@@ -322,12 +337,10 @@ async function boot() {
     const scale = Math.min(3, 4096 / Math.max(w0, h0), maxTex / Math.max(w0, h0));
     const W = Math.round(w0 * scale), H = Math.round(h0 * scale);
     renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    renderer.render(scene, camera);
+    composer.setPixelRatio(1); composer.setSize(W, H);
+    draw();
     const out = document.createElement('canvas'); out.width = W; out.height = H;
     const c = out.getContext('2d');
-    const bg = c.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.62);
-    bg.addColorStop(0, '#2a0d1d'); bg.addColorStop(1, '#07050b');
-    c.fillStyle = bg; c.fillRect(0, 0, W, H);
     c.drawImage(canvas, 0, 0, W, H);
     renderer.setPixelRatio(pixelRatio); resize();
     out.toBlob((b) => {
@@ -386,6 +399,7 @@ async function boot() {
   if (reduced) applyTimelineCamera(); else applyTimelineCamera();
   ui.nav.hidden = false;
 
+  const _c = new THREE.Vector3();
   let last = performance.now(), slow = 0, lastStage = -1, lastProgress = -1, lastReadout = '';
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -409,9 +423,19 @@ async function boot() {
       rig.update(dt, interactive() ? caster : null);
     }
 
-    flower.update(t, camera);
-    dust.material.uniforms.uTime.value = reduced ? 0 : now / 1000;
-    renderer.render(scene, camera);
+    const clock = reduced ? 0 : now / 1000;
+    flower.update(t, camera, clock);
+    dust.material.uniforms.uTime.value = clock;
+    {
+      const u = backdrop.material.uniforms;
+      _c.set(0, FRAME.cy + 0.45, 0).project(camera);
+      u.uCenter.value.set(_c.x * 0.5 + 0.5, _c.y * 0.5 + 0.5);
+      u.uGlow.value = 1 / (1 + 0.28 * Math.max(0, rig.zoom - 1) ** 1.2);
+      u.uWarm.value = smoothstep(2, 9, t);
+      u.uClock.value = clock;
+      u.uSize.value = Math.max(0.2, 0.46 * Math.min(1, 1.55 * rig.zoom * 0.42 + 0.35)) * (innerHeight > innerWidth ? 1.15 : 1);
+    }
+    draw();
 
     // interface
     const stage = stageIndex(t);
@@ -429,6 +453,7 @@ async function boot() {
 
     // adaptive resolution: step the pixel ratio down if the GPU struggles
     if (dt > 0.034 && now > 4000) slow++; else slow = Math.max(0, slow - 1);
+    if (slow > 50 && pixelRatio <= 1 && bloomOn) { bloomOn = false; slow = 0; }
     if (slow > 50 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); slow = 0; }
     requestAnimationFrame(frame);
   }

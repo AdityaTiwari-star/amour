@@ -37,6 +37,7 @@ uniform float uHover;
 uniform float uEps;
 uniform float uFade;
 uniform vec3 uLightDir;
+uniform float uClock;
 attribute vec4 oB, oT, oQ, oN, cB, cT, cQ, cN, rect, meta, fl, tim;
 varying vec2 vUv;
 varying vec4 vCol;
@@ -104,6 +105,12 @@ void main(){
     tone *= mix(.6, 1., expo);
     tone += (lam - .42) * .30;
     col = petalPal(clamp(tone, 0., 1.));
+    // hot heart: the centre of the bloom burns toward amber-pink
+    float core = pow(1. - u, 3.2);
+    col = mix(col, vec3(1., .66, .46), core * .5);
+    // rim light: lips of the petals and grazing angles catch a pale glow
+    float graze = 1. - abs(dot(Nv, normalize(-(viewMatrix * vec4(P, 1.)).xyz)));
+    col += vec3(1., .62, .74) * (pow(edge, 3.) * .34 + pow(graze, 3.) * .16);
   } else {
     tone = .20 + .36 * u + .18 * edge;
     if (kind > 2.5) tone = .28 + .30 * pow(max(dot(Nv, uLightDir), 0.), .8) + .12 * expo;
@@ -119,6 +126,14 @@ void main(){
   vec3 fc = hero ? vec3(1., .72, .81) : (kind < .5 ? vec3(1., .58, .74) : vec3(.63, 1., .79));
   float fa = hero ? 1. : (seed > .9 ? .07 + .4 * pow((seed - .9) / .1, 2.) : 0.);   // a sparse, faint drift
   float cm = smoothstep(.2, .95, g);
+  // light sweeping over silk: a slow wave makes a scattering of words flare up (HDR → picked up by the bloom)
+  float wave = sin(dot(P, vec3(.9, .55, .35)) * 3.1 - uClock * .85 + seed * 6.283);
+  float glint = pow(max(wave, 0.), 14.) * step(.55, fract(seed * 7.13)) * smoothstep(.8, 1., g);
+  col *= 1. + glint * 1.35 + .07 * sin(uClock * .6 + seed * 31.);
+  // colour grade over the 20 s: cool and moonlit while words drift, warm as the rose opens
+  float warm = smoothstep(2., 9., uTime);
+  col *= mix(vec3(.72, .84, 1.12), vec3(1.), warm);
+  col += vec3(.10, .045, 0.) * smoothstep(8., 14., uTime) * (1. - edge) * (kind < .5 ? 1. : 0.);
   vCol = mix(vec4(fc, fa), vec4(col, alpha), cm);
   vCol.a *= uFade;
   vHov = (float(gl_InstanceID) == uHover) ? 1. : 0.;

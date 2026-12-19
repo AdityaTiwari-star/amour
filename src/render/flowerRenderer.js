@@ -29,6 +29,7 @@ export class FlowerRenderer {
 
     const uniforms = {
       uTime: { value: 0 },
+      uClock: { value: 0 },
       uHinge: { value: Array.from({ length: MAX_SURFACES }, () => new THREE.Vector3()) },
       uSurf: { value: Array.from({ length: MAX_SURFACES }, () => new THREE.Vector4(-100, 1, 0, 0)) },
       uCamRight: { value: new THREE.Vector3(1, 0, 0) },
@@ -95,8 +96,9 @@ export class FlowerRenderer {
     atlas.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
 
-  update(time, camera) {
+  update(time, camera, clock = 0) {
     this.uniforms.uTime.value = time;
+    this.uniforms.uClock.value = clock;
     camera.matrixWorld.extractBasis(this._r || (this._r = new THREE.Vector3()), this._u || (this._u = new THREE.Vector3()), this._z || (this._z = new THREE.Vector3()));
     this.uniforms.uCamRight.value.copy(this._r);
     this.uniforms.uCamUp.value.copy(this._u);
