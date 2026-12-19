@@ -8,7 +8,7 @@ const c = (r, g, b) => new THREE.Vector3(r, g, b);
 const ONE = new THREE.Vector3(1, 1, 1);
 export const THEMES = [
   {
-    id: 'rose', name: 'Midnight Rose', accent: '#ff91b5',
+    id: 'rose', desc: 'Wine & blush', sw: ['#2a0d1d', '#ff7aa0', '#ffb3c9'], name: 'Midnight Rose', accent: '#ff91b5',
     petal: [c(.30, .010, .085), c(.80, .085, .28), c(1., .44, .58), c(1., .84, .89)],
     core: c(1., .66, .46), rim: c(1., .62, .74),
     gradeCool: c(.72, .84, 1.12), gradeWarm: c(1, 1, 1),
@@ -16,7 +16,7 @@ export const THEMES = [
     emberA: c(1., .62, .76), emberB: c(1., .78, .5), aurora: 0, bloom: 1, anime: 0, toon: 0, outline: 0, sakura: 0,
   },
   {
-    id: 'golden', name: 'Golden Hour', accent: '#ffc277',
+    id: 'golden', desc: 'Warm amber glow', sw: ['#3a1a0a', '#ffa040', '#ffe0a0'], name: 'Golden Hour', accent: '#ffc277',
     petal: [c(.30, .02, .03), c(.80, .17, .05), c(1., .60, .20), c(1., .90, .60)],
     core: c(1., .86, .50), rim: c(1., .78, .45),
     gradeCool: c(.98, .86, .80), gradeWarm: c(1.04, .98, .9),
@@ -24,7 +24,7 @@ export const THEMES = [
     emberA: c(1., .72, .35), emberB: c(1., .88, .6), aurora: 0, bloom: 1.1, anime: 0, toon: 0, outline: 0, sakura: 0,
   },
   {
-    id: 'moon', name: 'Moonlit', accent: '#a9c4ff',
+    id: 'moon', desc: 'Silver-blue calm', sw: ['#0a1330', '#a9c4ff', '#e6efff'], name: 'Moonlit', accent: '#a9c4ff',
     petal: [c(.07, .10, .28), c(.30, .40, .84), c(.68, .78, 1.), c(.94, .97, 1.)],
     core: c(.86, .92, 1.), rim: c(.7, .82, 1.),
     gradeCool: c(.82, .92, 1.15), gradeWarm: c(.92, .98, 1.06),
@@ -32,7 +32,7 @@ export const THEMES = [
     emberA: c(.7, .84, 1.), emberB: c(.92, .96, 1.), aurora: 0, bloom: 1.15, anime: 0, toon: 0, outline: 0, sakura: 0,
   },
   {
-    id: 'aurora', name: 'Aurora', accent: '#7ff0d2',
+    id: 'aurora', desc: 'Northern lights', sw: ['#0a2430', '#c070e8', '#7ff0d2'], name: 'Aurora', accent: '#7ff0d2',
     petal: [c(.17, .03, .26), c(.52, .15, .72), c(.93, .46, .86), c(.86, 1., .96)],
     core: c(.62, 1., .86), rim: c(.55, 1., .85),
     gradeCool: c(.8, .98, 1.1), gradeWarm: c(.96, 1.02, 1.04),
@@ -40,7 +40,7 @@ export const THEMES = [
     emberA: c(.5, 1., .85), emberB: c(.85, .6, 1.), aurora: 1, bloom: 1.15, anime: 0, toon: 0, outline: 0, sakura: 0,
   },
   {
-    id: 'anime', name: '90s Anime', accent: '#ff8fb8',
+    id: 'anime', desc: 'Dusk, moon & sakura', sw: ['#7a4fb0', '#e0456b', '#ffe3b0'], name: '90s Anime', accent: '#ff8fb8',
     petal: [c(.26, .0, .11), c(.74, .03, .25), c(.95, .26, .42), c(1., .58, .68)],
     core: c(1., .50, .32), rim: c(1., .78, .84),
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
@@ -49,7 +49,7 @@ export const THEMES = [
     inkCol: c(.16, .015, .12), leafTint: c(.32, .62, .42),
   },
   {
-    id: 'ink', name: 'Ink Wash', accent: '#b3261e', light: true, normal: true,
+    id: 'ink', desc: 'Brush ink on paper', sw: ['#efe6d2', '#1d1613', '#c2281d'], name: 'Ink Wash', accent: '#b3261e', light: true, normal: true,
     petal: [c(.015, .012, .014), c(.07, .06, .065), c(.22, .20, .20), c(.50, .47, .45)],
     core: c(.72, .07, .05), rim: c(0, 0, 0),
     gradeCool: c(1., 1., 1.), gradeWarm: c(1., 1., 1.),
@@ -58,7 +58,7 @@ export const THEMES = [
     ink: 1, weight: .085, soft: .02, leafTint: c(.20, .24, .20),
   },
   {
-    id: 'neon', name: 'Neon Night', accent: '#ff4fd8',
+    id: 'neon', desc: 'City lights, glass tubes', sw: ['#14062e', '#ff2fb5', '#33f0ff'], name: 'Neon Night', accent: '#ff4fd8',
     petal: [c(.26, .0, .36), c(1., .04, .66), c(1., .34, .88), c(1., .70, .98)],
     core: c(.2, .95, 1.), rim: c(.4, 1., 1.),
     gradeCool: c(1., .9, 1.1), gradeWarm: c(1., 1., 1.),
@@ -88,22 +88,30 @@ export class ThemeController {
     document.documentElement.dataset.look = this.target.light ? 'light' : 'dark';
     document.documentElement.dataset.theme = this.target.id;
     // petals fall instead of embers rising; they need ordinary (not additive) blending on a bright sky
-    const blend = this.target.sakura || this.target.normal ? THREE.NormalBlending : THREE.AdditiveBlending;
-    if (this.dm.blending !== blend) { this.dm.blending = blend; this.dm.needsUpdate = true; }
-    this.d.uSakura.value = this.target.sakura ? 1 : 0;
+    this.pendingBlend = { blend: this.target.sakura || this.target.normal ? THREE.NormalBlending : THREE.AdditiveBlending, sakura: this.target.sakura ? 1 : 0 };
+    if (instant || this.dm.blending === this.pendingBlend.blend) this.commitBlend();
+  }
+  commitBlend() {
+    const pb = this.pendingBlend; if (!pb) return;
+    if (this.dm.blending !== pb.blend) { this.dm.blending = pb.blend; this.dm.needsUpdate = true; }
+    this.d.uSakura.value = pb.sakura; this.pendingBlend = null;
   }
   next() { this.set(this.index + 1); return this.theme; }
   /** ease the live values toward the target theme */
   update(dt) {
     const t = this.target; if (!t) return;
     this.apply(t, 1 - Math.exp(-dt * 4.5));
+    // particles that change blend mode fade out, swap while invisible, and fade back in (no pop)
+    const f = this.d.uFade;
+    if (this.pendingBlend) { f.value = Math.max(0, f.value - dt * 5); if (f.value <= 0.02) this.commitBlend(); }
+    else if (f.value < 1) f.value = Math.min(1, f.value + dt * 2.5);
   }
   apply(t, a) {
     for (let i = 0; i < 4; i++) this.petal[i].lerp(t.petal[i], a);
     for (const k in this.vecs) this.vecs[k].lerp(t[k], a);
     this.aurora += (t.aurora - this.aurora) * a;
     this.bloomMul += (t.bloom - this.bloomMul) * a;
-    this.anime += ((t.anime || 0) - this.anime) * a; this.toon = t.toon || 0; this.outline += ((t.outline || 0) - this.outline) * a;
+    this.anime += ((t.anime || 0) - this.anime) * a; this.toon += ((t.toon || 0) - this.toon) * a; this.outline += ((t.outline || 0) - this.outline) * a;
     this.ink.lerp(t.inkCol || this.ink, a);
     this.neon += ((t.neon || 0) - this.neon) * a; this.weight += ((t.weight || 0) - this.weight) * a; this.soft += ((t.soft || 0) - this.soft) * a;
     this.inkPaper += ((t.ink || 0) - this.inkPaper) * a; this.leafTint.lerp(t.leafTint || ONE, a);

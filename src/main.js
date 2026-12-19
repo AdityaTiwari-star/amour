@@ -93,14 +93,53 @@ async function boot() {
     themes.set(i < 0 ? 0 : i, true);
   }
   const themeLabel = $('#themeName'); let themeTimer = 0;
-  function nextTheme() {
-    const th = themes.next();
-    try { localStorage.setItem('amour.theme', th.id); } catch {}
-    themeLabel.textContent = th.name; themeLabel.classList.add('show');
-    clearTimeout(themeTimer); themeTimer = setTimeout(() => themeLabel.classList.remove('show'), 1800);
+  const looksEl = $('#looks'), themeBtn = $('#theme'), hintEl = $('#lookHint');
+  looksEl.innerHTML = THEMES.map((th, i) => `
+    <button class="look" role="menuitemradio" aria-checked="false" data-i="${i}" title="${th.name}">
+      <span class="sw" style="background:${th.sw[0]}"><i style="left:50%;top:-30%;width:90%;height:150%;margin-left:-45%;background:${th.sw[1]}"></i><i style="right:10%;bottom:14%;width:22%;height:46%;background:${th.sw[2]}"></i><span class="num">${i + 1}</span></span>
+      <span class="nm">${th.name}</span><span class="ds">${th.desc}</span>
+    </button>`).join('') + '<div class="foot">Press T to cycle · 1–7 to jump</div>';
+  const looks = [...looksEl.querySelectorAll('.look')];
+  function markLook() { looks.forEach((b, i) => b.setAttribute('aria-checked', String(i === themes.index))); }
+  function chooseLook(i, announce = true) {
+    themes.set(i);
+    const th = themes.theme;
+    try { localStorage.setItem('amour.theme', th.id); } catch { /* private mode */ }
+    markLook();
+    if (announce) {
+      themeLabel.textContent = th.name; themeLabel.classList.add('show');
+      clearTimeout(themeTimer); themeTimer = setTimeout(() => themeLabel.classList.remove('show'), 1600);
+    }
+    hideHint();
   }
-  $('#theme').addEventListener('click', nextTheme);
-  addEventListener('keydown', (e) => { if ((e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey && !e.target.isContentEditable) nextTheme(); });
+  function setPanel(open) {
+    if (open) { looksEl.hidden = false; requestAnimationFrame(() => looksEl.classList.add('open')); }
+    else { looksEl.classList.remove('open'); setTimeout(() => { if (!looksEl.classList.contains('open')) looksEl.hidden = true; }, 320); }
+    themeBtn.setAttribute('aria-expanded', String(open)); themeBtn.setAttribute('aria-pressed', String(open));
+    if (open) hideHint();
+  }
+  const panelOpen = () => looksEl.classList.contains('open');
+  function hideHint() { hintEl.classList.remove('show'); themeBtn.classList.remove('nudge'); try { localStorage.setItem('amour.hint', '1'); } catch { /* ignore */ } setTimeout(() => (hintEl.hidden = true), 600); }
+  themeBtn.addEventListener('click', (e) => { e.stopPropagation(); setPanel(!panelOpen()); });
+  looksEl.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('.look'); if (b) { chooseLook(+b.dataset.i); if (coarse) setPanel(false); } });
+  document.addEventListener('pointerdown', (e) => { if (panelOpen() && !looksEl.contains(e.target) && e.target !== themeBtn && !themeBtn.contains(e.target)) setPanel(false); });
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable) return;
+    if (e.key === 'Escape' && panelOpen()) { setPanel(false); themeBtn.focus(); return; }
+    if (e.key === 't' || e.key === 'T') chooseLook(themes.index + 1);
+    else if (/^[1-9]$/.test(e.key) && +e.key <= THEMES.length) chooseLook(+e.key - 1);
+    else if (panelOpen() && (e.key === 'ArrowDown' || e.key === 'ArrowRight')) { e.preventDefault(); const j = (looks.indexOf(document.activeElement) + 1) % looks.length; looks[j].focus(); }
+    else if (panelOpen() && (e.key === 'ArrowUp' || e.key === 'ArrowLeft')) { e.preventDefault(); const j = (looks.indexOf(document.activeElement) - 1 + looks.length) % looks.length; looks[j].focus(); }
+  });
+  markLook();
+  let hintShown = false;
+  function maybeHint(t) {
+    if (hintShown || t < 20 || reduced) return;
+    let seen = false; try { seen = !!localStorage.getItem('amour.hint'); } catch { /* ignore */ }
+    hintShown = true; if (seen) return;
+    hintEl.hidden = false; requestAnimationFrame(() => hintEl.classList.add('show')); themeBtn.classList.add('nudge');
+    setTimeout(hideHint, 7000);
+  }
 
   // per-surface instance lists (used for hover / tap picking)
   const bySurface = garden.surfaces.map(() => []);
@@ -443,6 +482,19 @@ async function boot() {
   ui.nav.hidden = false;
 
   const _c = new THREE.Vector3(), _white = new THREE.Vector3(1, 1, 1);
+  const QUALITY_LEVELS = [
+    { pr: Math.min(devicePixelRatio, coarse ? 1.75 : 2), bloom: true },
+    { pr: Math.min(devicePixelRatio, 1.5), bloom: true },
+    { pr: 1, bloom: true },
+    { pr: 1, bloom: false },
+  ];
+  const wantBloom = bloomOn;
+  let qLevel = 0, qMin = 0, qCool = 4, frameMs = 16, lastRaw = performance.now();
+  function applyQuality() {
+    const q = QUALITY_LEVELS[qLevel];
+    bloomOn = wantBloom && q.bloom;
+    if (Math.abs(q.pr - pixelRatio) > 0.01) { pixelRatio = q.pr; renderer.setPixelRatio(pixelRatio); resize(); }
+  }
   let lastClock = 0, finK = 0;
   const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _z = new THREE.Vector3(), _L = new THREE.Vector3(), _tc = new THREE.Vector3();
   let last = performance.now(), slow = 0, lastStage = -1, lastProgress = -1, lastReadout = '';
@@ -469,6 +521,7 @@ async function boot() {
     }
 
     themes.update(dt);
+    maybeHint(t);
     flower.uniforms.uMotion.value = reduced ? 0 : 1;
     // opening: rise out of the dark (only on the timeline, and never when the user scrubs or has reduced motion)
     const rise = state.mode === 'timeline' && !reduced ? smoothstep(0, 2.2, t) : 1;
@@ -536,13 +589,19 @@ async function boot() {
     const z = rig.zoom;
     const read = z > 1.05 ? `×${z < 10 ? z.toFixed(1) : Math.round(z)}` : '';
     if (read !== lastReadout) { ui.zoomRead.textContent = read; ui.zoomRead.style.opacity = read ? 0.8 : 0; lastReadout = read; }
-    const off = interactive() && (z > 1.04 || Math.abs(rig.cur.el - HOME_EL) > 0.12 || rig.cur.t.distanceTo(new THREE.Vector3(0, FRAME.cy, 0)) > 0.1);
+    const off = interactive() && (z > 1.04 || Math.abs(rig.cur.el - HOME_EL) > 0.12 || Math.hypot(rig.cur.t.x, rig.cur.t.y - FRAME.cy, rig.cur.t.z) > 0.1);
     ui.reset.hidden = !off;
 
-    // adaptive resolution: step the pixel ratio down if the GPU struggles
-    if (dt > 0.034 && now > 4000) slow++; else slow = Math.max(0, slow - 1);
-    if (slow > 50 && pixelRatio <= 1 && bloomOn) { bloomOn = false; slow = 0; }
-    if (slow > 50 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); slow = 0; }
+    // quality governor: keeps motion fluid by trading resolution and glow for frame time (and winning them back when there is headroom)
+    {
+      const raw = Math.min(0.25, (now - lastRaw) / 1000); lastRaw = now;
+      if (now > 3500 && raw > 0) frameMs += (raw * 1000 - frameMs) * 0.06;
+      qCool -= raw;
+      if (qCool <= 0) {
+        if (frameMs > 20 && qLevel < QUALITY_LEVELS.length - 1) { qLevel++; applyQuality(); qCool = 2.5; }
+        else if (frameMs < 11.5 && qLevel > qMin) { qLevel--; applyQuality(); qCool = 9; }
+      }
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

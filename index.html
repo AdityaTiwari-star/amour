@@ -17,7 +17,7 @@
         <button id="tour" aria-label="Macro tour" title="Macro tour">
           <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" /><path d="M15 15l6 6M7.3 10.5c1-2 3-2.6 5-1.6" /></svg>
         </button>
-        <button id="theme" aria-label="Change colour theme" title="Change colour theme (T)">
+        <button id="theme" aria-label="Choose a look" aria-haspopup="menu" aria-expanded="false" title="Choose a look (T)">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><circle cx="8.6" cy="10.4" r="1.1" /><circle cx="12" cy="7.6" r="1.1" /><circle cx="15.5" cy="10.4" r="1.1" /><path d="M12 20.5c-2.2 0-2.6-2.2-1.4-3.2 1-.8.3-2.3-1-2.3" /></svg>
         </button>
         <button id="save" aria-label="Save image" title="Save image">
@@ -37,6 +37,8 @@
     <div id="tip" role="status"></div>
     <div id="seal" aria-hidden="true"><svg viewBox="0 0 40 40"><rect x="1.5" y="1.5" width="37" height="37" rx="4" fill="#c2281d"/><rect x="4.5" y="4.5" width="31" height="31" rx="2" fill="none" stroke="#f6e9d8" stroke-width="1.1"/><g transform="translate(20 20)" fill="none" stroke="#f6e9d8" stroke-width="1.5"><ellipse cy="-7" rx="3.4" ry="7"/><ellipse cy="-7" rx="3.4" ry="7" transform="rotate(72)"/><ellipse cy="-7" rx="3.4" ry="7" transform="rotate(144)"/><ellipse cy="-7" rx="3.4" ry="7" transform="rotate(216)"/><ellipse cy="-7" rx="3.4" ry="7" transform="rotate(288)"/></g></svg></div>
     <svg id="seal" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="4" fill="#c2281d"/><rect x="5.5" y="5.5" width="37" height="37" rx="2" fill="none" stroke="#f3d9cf" stroke-width="1.4"/><g fill="none" stroke="#f3d9cf" stroke-width="2.2" stroke-linecap="round" transform="translate(24 25)"><path d="M0-14C7-9 7-3 0 1C-7-3-7-9 0-14Z"/><path d="M-13-4C-6-6-1 0 0 6C-7 8-12 4-13-4Z"/><path d="M13-4C6-6 1 0 0 6C7 8 12 4 13-4Z"/><path d="M0 11V15"/></g></svg>
+    <div id="looks" role="menu" aria-label="Choose a look" hidden></div>
+    <div id="lookHint" hidden>7 looks to try — tap the palette</div>
     <div id="themeName" aria-live="polite"></div>
     <div id="loader"><div><span>Weaving 117 languages…</span><i><b></b></i></div></div>
     <footer>
