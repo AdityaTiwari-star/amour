@@ -1,0 +1,14 @@
+import { launch } from './harness.mjs';
+const { browser, page, logs } = await launch({ width: 1280, height: 720 });
+await page.goto('http://localhost:5173/?quality=desktop', { waitUntil: 'load' });
+await page.waitForFunction(() => window.amour, null, { timeout: 120000 });
+await page.evaluate(() => { const a = window.amour; a.setTheme('train'); a.state.mode = 'free'; a.setTime(20); });
+await page.waitForTimeout(4000);
+await page.screenshot({ path: 'shots/train-1.png' });
+await page.waitForTimeout(9000);
+await page.screenshot({ path: 'shots/train-2.png' });
+await page.evaluate(() => { const a = window.amour; a.freeCam({ az: 0.3, el: 0.5, zoom: 6, target: a.focus(40) }); });
+await page.waitForTimeout(3500);
+await page.screenshot({ path: 'shots/train-zoom.png' });
+console.log(logs.filter((l) => /rror|ERROR/.test(l) && !/GL Driver/.test(l)).slice(0, 6).join('\n') || 'no errors');
+await browser.close();

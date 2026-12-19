@@ -68,13 +68,13 @@ export const THEMES = [
     inkCol: c(.16, .02, .14), leafTint: c(.30, .60, .40),
   },
   {
-    id: 'train', desc: 'A lone train across still water', sw: ['#e77a5a', '#d62f55', '#ffd6a0'], name: 'Spirit Train', accent: '#ffb069',
-    petal: [c(.10, .0, .07), c(.34, .0, .14), c(.62, .05, .22), c(.86, .16, .30)],
-    core: c(1., .76, .40), rim: c(1., .85, .7),
+    id: 'train', desc: 'Moonlit lake, a lit steam train, rising lanterns', sw: ['#1a1450', '#ffd2a0', '#ff8a5c'], name: 'Spirit Train', accent: '#ffb069',
+    petal: [c(.62, .16, .34), c(.96, .50, .52), c(1., .78, .64), c(1., .95, .86)],
+    core: c(1., .82, .46), rim: c(1., .9, .75),
     gradeCool: c(1., .96, 1.), gradeWarm: c(1., 1., 1.),
     bgBase: c(.02, .014, .03), bgCool: c(.1, .07, .24), bgWarm: c(.34, .05, .17), bgGold: c(.95, .38, .30),
-    emberA: c(1., .78, .45), emberB: c(1., .55, .6), aurora: 0, bloom: .6, anime: 1, scene: 3, toon: 1, outline: .2, sakura: 0,
-    inkCol: c(1., .93, .80), distCol: c(.08, .0, .06), leafTint: c(.16, .38, .30), halo: c(1., .93, .8),
+    emberA: c(1., .78, .45), emberB: c(.62, .78, 1.), aurora: 0, bloom: .7, anime: 1, scene: 3, toon: 1, outline: .2, sakura: 0,
+    inkCol: c(.03, .02, .13), distCol: c(1., .86, .74), leafTint: c(.55, .98, .82),
   },
   {
     id: 'crimson', desc: 'Red sky, pylons, one figure', sw: ['#a8140f', '#fff0e8', '#1a0008'], name: 'Crimson Sky', accent: '#ff5a3c',

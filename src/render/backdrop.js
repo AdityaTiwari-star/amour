@@ -158,57 +158,105 @@ export function createBackdrop() {
         return mix(col, vec3(.10, .08, .18), fm);
       }
 
-      // 3 ─ spirit train: a mirror of water to the horizon, a lone lit train, lanterns on posts, a traveller
+      // 3 ─ spirit train: moonlit night, a mirror lake, a lit steam train on a causeway, rising lanterns
+      const float HZ = .40;
       vec3 skyT(float y){
-        vec3 c = mix(vec3(1., .66, .46), vec3(.95, .40, .50), smoothstep(.40, .56, y));
-        c = mix(c, vec3(.28, .30, .58), smoothstep(.52, .80, y));
-        return mix(c, vec3(.08, .13, .32), smoothstep(.78, 1., y));
+        float k = clamp((y - HZ) / (1. - HZ), 0., 1.);
+        vec3 c = mix(vec3(.98, .46, .56), vec3(.60, .20, .50), smoothstep(.0, .12, k));
+        c = mix(c, vec3(.14, .11, .40), smoothstep(.08, .42, k));
+        return mix(c, vec3(.015, .025, .13), smoothstep(.40, .95, k));
+      }
+      vec3 skyFull(vec2 p, float y){
+        vec3 col = skyT(y);
+        float cl = vnoise(vec2(p.x * 2.2 - uClock * .10, y * 10.)) * .65 + vnoise(vec2(p.x * 6. - uClock * .17, y * 24.)) * .35;
+        float cm = smoothstep(.55, .78, cl) * smoothstep(.43, .56, y) * (1. - smoothstep(.82, .98, y));
+        col = mix(col, mix(vec3(.26, .13, .44), vec3(.95, .52, .55), exp(-(y - HZ) * 9.)), cm * .62);
+        col += vec3(1., .96, .88) * (stars(p, 170., 1.5) + .8 * stars(p + 3., 85., 1.)) * smoothstep(.5, .8, y);
+        vec2 q = p - vec2(.84 * uAspect, .79); float r = length(q);
+        col += vec3(.55, .62, 1.) * exp(-r * 6.) * .2 + vec3(.8, .85, 1.) * exp(-r * 20.) * .32;
+        vec3 mc = mix(vec3(.80, .85, 1.), vec3(.99, .97, .90), smoothstep(-.05, .05, q.y)) * (.82 + .10 * vnoise(q * 40.) + .10 * smoothstep(.45, .8, vnoise(q * 26. + 3.)));
+        mc *= 1. - .22 * smoothstep(.55, .85, vnoise(q * 18. + 9.));
+        return mix(col, mc, smoothstep(.052, .047, r));
+      }
+      vec3 waterT(vec2 p, float y){
+        float d = HZ - y;
+        float yy = HZ + d * .92 + .0045 * sin(y * 330. + uClock * 1.2 + p.x * 5.) * min(d * 9., 1.);
+        vec2 pp = vec2(p.x + .004 * sin(y * 250. + uClock * 1.5) * min(d * 8., 1.), yy);
+        vec3 col = skyFull(pp, yy) * vec3(.60, .70, .86) + vec3(0., .03, .06);
+        float g = exp(-pow((p.x - .84 * uAspect + .012 * sin(y * 160. + uClock * 2.1)) / (.012 + d * .06), 2.)) * smoothstep(.45, .9, vnoise(vec2(p.x * 70., y * 160. + uClock * 1.8)));
+        col += vec3(.8, .86, 1.) * g * 1.1;
+        col += vec3(.7, .8, 1.) * smoothstep(.93, 1., vnoise(vec2(p.x * 38. + uClock * .4, y * 150.))) * d * 1.6;
+        return col;
+      }
+      // the causeway, the train (loco + carriages), its smoke and headlight; y is in above-water space, rf dims the reflection
+      vec3 trainBits(vec3 col, vec2 p, float y, float rf){
+        float top = HZ + .030;
+        float bridge = smoothstep(.002, -.002, abs(y - (HZ + .016)) - .014);
+        col = mix(col, vec3(.02, .015, .07), bridge * rf);
+        col += vec3(.55, .48, .85) * smoothstep(.0015, .0, abs(y - top)) * .5 * rf;
+        float cyc = fract(uClock / 17.);
+        float ts = clamp(cyc / .64, 0., 1.);
+        float head = mix(-.3, uAspect + 1.45, ts);
+        float u = head - p.x;
+        float ly = y - (top + .002);
+        if (u > -.05 && u < 1.5 && ly > -.003 && ly < .13) {
+          float body = 0., win = 0., cid = 0.;
+          if (u < .20) {
+            body = step(0., u) * step(0., ly) * max(step(ly, .040) * step(u, .14), step(ly, .060) * step(.13, u));
+            body = max(body, step(.028, u) * step(u, .05) * step(0., ly) * step(ly, .068));
+            body = max(body, step(.0, u) * step(u, .06) * step(abs(ly - .052), .004));
+            win = step(.145, u) * step(u, .185) * step(.026, ly) * step(ly, .046) * body;
+          } else {
+            float v = u - .205, f = fract(v / .225); cid = floor(v / .225);
+            float inRange = step(0., v) * step(v, 1.12);
+            body = inRange * step(f, .95) * step(0., ly) * step(ly, .042);
+            win = body * step(.14, fract(v / .225 * 4.)) * step(.016, ly) * step(ly, .034) * step(.04, f) * step(f, .9);
+          }
+          float fl = .86 + .14 * sin(uClock * 8. + cid * 2.7 + floor(u * 12.));
+          vec3 tc = vec3(.045, .04, .13) + vec3(.22, .19, .42) * smoothstep(.034, .042, ly);
+          tc = mix(tc, vec3(1., .78, .42) * fl, win);
+          col = mix(col, tc, body * rf);
+          col += vec3(1., .66, .30) * exp(-pow((ly - .02) / .045, 2.)) * smoothstep(-.02, .0, u) * (1. - smoothstep(1.15, 1.3, u)) * .10 * rf;
+        }
+        float a = p.x - head;
+        float ay = y - (top + .030);
+        col += vec3(1., .86, .6) * step(0., a) * exp(-a * 4.5) * exp(-pow(ay / (.006 + .055 * a), 2.)) * .5 * rf;
+        vec2 lq = p - vec2(head + .004, top + .030);
+        col += vec3(1., .9, .7) * exp(-dot(lq, lq) * 3000.) * 1.5 * rf;
+        // smoke streams back from the chimney and fades as it rises
+        if (abs(y - (top + .13)) < .16) {
+          vec2 ch = vec2(head - .04, top + .072);
+          for (int i = 0; i < 5; i++) {
+            float fi = float(i);
+            vec2 c = ch + vec2(-(.05 + .095 * fi), .012 + .022 * fi + .006 * sin(uClock * 2. + fi * 2.));
+            vec2 dq = (p - c) / vec2(1.5, 1.);
+            float rad = .014 + .011 * fi;
+            col = mix(col, vec3(.72, .66, .90), smoothstep(rad, rad * .35, length(dq)) * (.62 - .11 * fi) * rf * step(0., ts) * step(ts, .995));
+          }
+        }
+        return col;
+      }
+      float lanterns(vec2 p){
+        vec2 g = vec2(p.x * 6., p.y * 6. - uClock * .5); vec2 id = floor(g); float h = hash(id);
+        if (h < .72) return 0.;
+        vec2 c = id + vec2(.5 + .3 * sin(uClock * .5 + h * 40.), .5 + .2 * sin(uClock * .7 + h * 23.));
+        float d = length((g - c) / 6.);
+        return (exp(-d * d * 26000.) * 1.6 + exp(-d * d * 1800.) * .26) * (.75 + .25 * sin(uClock * 6. + h * 50.));
       }
       vec3 sceneTrain(){
         float y = vUv.y; vec2 p = vUv * vec2(uAspect, 1.);
-        float hz = .42;
         vec3 col;
-        if (y > hz) {
-          col = skyT(y);
-          float cl = vnoise(vec2(p.x * 2.6 + uClock * .01, y * 12.)) * .7 + vnoise(p * 18.) * .3;
-          col = mix(col, vec3(.40, .20, .45), smoothstep(.6, .72, cl) * smoothstep(.5, .66, y) * .5);
-          col += vec3(1., .95, .85) * stars(p, 80., 1.4) * smoothstep(.72, .95, y);
-        } else {
-          float yy = hz + (hz - y) * .95 + .004 * sin(y * 340. + uClock * .6) * (hz - y) * 8.;
-          col = skyT(yy) * .8 + vec3(.0, .05, .08);
-          col += vec3(1., .85, .7) * smoothstep(.55, 1., sin(y * 520. + vnoise(p * 30.) * 6. + uClock * .4)) * .05 * (hz - y) * 6.;
+        if (y > HZ) col = trainBits(skyFull(p, y), p, y, 1.);
+        else {
+          float rx = .003 * sin(y * 300. + uClock * 1.8);
+          col = trainBits(waterT(p, y), vec2(p.x + rx, p.y), HZ + (HZ - y) * .92, .5);
         }
-        // the train (a loco and carriages with gaps) glides across the plain; its reflection follows
-        float trx = (fract(uClock / 55. + .35) * 1.9 - .55) * uAspect;
-        for (int k = 0; k < 2; k++) {
-          float rf = k == 0 ? 1. : -1.;
-          float ty = hz + rf * .032;
-          float cx = (trx - p.x) / uAspect * 9.;
-          float car = step(.1, fract(cx));
-          float within = step(p.x, trx) * step(trx - .55 * uAspect, p.x);
-          float inT = smoothstep(.003, -.003, abs(y - ty) - .013) * within * car;
-          float roof = smoothstep(.002, -.002, abs(y - (ty + rf * .0115)) - .0032) * within * car;
-          float win = step(.45, fract(cx * 5.)) * step(abs(y - ty), .0052) * step(-.003, (y - ty) * rf + .004);
-          vec3 tc = mix(vec3(.05, .04, .10), vec3(1., .80, .42), win);
-          col = mix(col, tc, inT * (k == 0 ? 1. : .5));
-          col = mix(col, vec3(.03, .025, .07), roof * (k == 0 ? 1. : .5));
-        }
-        col = mix(col, vec3(.10, .06, .18), flock(p, .70, -.016, .3, .013) * .75);
-        if (y < hz) col += vec3(1., .92, .75) * smoothstep(.996, 1., hash(floor(vec2(p.x * 120., y * 90.)) + floor(uClock * 2.2))) * (hz - y) * 55.;
-        // lanterns on posts standing in the water
-        for (int i = 0; i < 6; i++) {
-          if (abs(y - hz - .07) > .12) break;
-          float fi = float(i);
-          float px = (.12 + fi * .16 + .02 * hash(vec2(fi, 4.))) * uAspect;
-          float ph = .06 + .018 * fi * .0;
-          float post = smoothstep(.003, -.003, abs(p.x - px) - .0018) * step(hz - .05, y) * step(y, hz + .07 + .01 * fi);
-          col = mix(col, vec3(.06, .05, .12), post);
-          vec2 lq = p - vec2(px, hz + .075 + .01 * fi);
-          col += vec3(1., .72, .35) * (exp(-dot(lq, lq) * 9000.) * 1.6 + exp(-dot(lq, lq) * 700.) * .22) * (.82 + .18 * sin(uClock * 7. + fi * 3.1 + hash(vec2(fi, 8.)) * 6.) * sin(uClock * 2.3 + fi));
-        }
-        float fm = figureMask(p, vec2(.80 * uAspect, .03), .21, 1.);
-        col = mix(col, vec3(.03, .03, .09), smoothstep(.0, .06, .06 - y) * .0);
-        return mix(col, vec3(.03, .03, .08), fm);
+        col += vec3(1., .68, .30) * lanterns(p) * smoothstep(HZ + .03, HZ + .12, y) * (1. - smoothstep(.72, .98, y));
+        col += vec3(1., .96, .9) * shootingStar(p, .2) * smoothstep(.5, .7, y);
+        float gr = .042 + .02 * vnoise(vec2(p.x * 14. + sin(uClock * .8 + p.x * 3.) * .15, 1.));
+        col = mix(col, vec3(.01, .012, .045), smoothstep(.004, -.004, y - gr));
+        float fm = figureMask(p, vec2(.80 * uAspect, gr - .02), .21, 1.);
+        return mix(col, vec3(.008, .01, .04), fm);
       }
 
       // 4 ─ crimson sky: a blood-red sky with black streaks, ruined skyline and pylons, letterbox bars, a lone figure
