@@ -85,7 +85,7 @@ async function boot() {
   const burst = { k: 99 };   // seconds into a name burst (a replay of the finale after the dedication is edited)
 
   // colour themes (?theme=rose|golden|moon|aurora, remembered between visits, T cycles)
-  const themes = new ThemeController({ flowerUniforms: flower.uniforms, backdropUniforms: backdrop.material.uniforms, dustUniforms: dust.material.uniforms, bloom, bloomBase: BLOOM_BASE });
+  const themes = new ThemeController({ dustMaterial: dust.material, flowerUniforms: flower.uniforms, backdropUniforms: backdrop.material.uniforms, dustUniforms: dust.material.uniforms, bloom, bloomBase: BLOOM_BASE });
   {
     let want = params.get('theme'); try { want ||= localStorage.getItem('amour.theme'); } catch {}
     const i = THEMES.findIndex((x) => x.id === want);

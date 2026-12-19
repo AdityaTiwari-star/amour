@@ -62,3 +62,15 @@ footer .active:before { background: #ffacc9; box-shadow: 0 0 12px #ff609c; borde
 }
 #themeName.show { opacity: .9; }
 button:hover { background: color-mix(in srgb, var(--accent, #ff91b5) 22%, transparent); }
+
+/* bright looks (anime): dark ink on a pastel sky */
+html[data-look='light'] { --ink: #4a2042; }
+html[data-look='light'] button { background: #ffffff55; border-color: #7a3a6a55; }
+html[data-look='light'] button:hover { background: #ffffffa0; }
+html[data-look='light'] button[aria-pressed="true"] { background: #ffffffb5; border-color: #e0457faa; }
+html[data-look='light'] #dedication { text-shadow: 0 0 14px #fff, 0 0 3px #fff; }
+html[data-look='light'] footer, html[data-look='light'] #zoomRead { color: #7a4a6e; }
+html[data-look='light'] footer .active { color: #b02a63; }
+html[data-look='light'] footer span:before { background: #fff; border-color: #b87ba4; }
+html[data-look='light'] #themeName { text-shadow: 0 0 10px #fff; }
+html[data-look='light'] #tip { background: #fffffff0; color: #4a2042; border-color: #e0457f66; }
