@@ -294,3 +294,10 @@ html[data-theme='neon'] #mark { color: #5ff3ff; }
 #wordmark { font-size: 1.28em; }
 @media (max-width: 520px) { #wordmark { font-size: 1em; } #mark { width: 32px; } }
 @media (max-width: 380px) { header button { width: 36px; height: 36px; margin-left: 3px; } #mark { width: 27px; } #wordmark { font-size: .88em; } #logo { gap: 5px; } }
+
+html[data-theme='bow'] { --l1: #fff0cf; --l2: #ff9a4a; --l3: #fff; --lg: #ff9a4a; --ls: #2a0a1c; }
+html[data-theme='lake'] { --l1: #7a1e3f; --l2: #e0457f; --l3: #7a1e3f; --lg: #fff; --ls: #fff; }
+html[data-theme='moor'] { --l1: #fff2d6; --l2: #ffb457; --l3: #fff; --lg: #ffb457; --ls: #0c1620; }
+html[data-theme='blvd'] { --l1: #ffe8cf; --l2: #ff7a4a; --l3: #fff; --lg: #ff8a5c; --ls: #120838; }
+html[data-theme='noir'] { --l1: #f4f4f6; --l2: #9a9aa6; --l3: #fff; --lg: #fff; --ls: #060608; }
+html[data-theme='lake'] #wordmark i { -webkit-text-fill-color: #7a1e3f; color: #7a1e3f; }

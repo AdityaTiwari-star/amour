@@ -79,7 +79,7 @@ async function boot() {
   composer.addPass(bloom);
   const BLOOM_BASE = coarse ? 0.38 : 0.5;
   const draw = () => { backdrop.render(renderer); if (bloomOn) composer.render(); else renderer.render(scene, camera); };
-  let bgScale = 0.5;
+  let bgScale = 0.75;
   const dust = createParticles(coarse ? 120 : 260, reduced);
   scene.add(dust.object);
   const caster = new ShellRaycaster(flower.shellData);
@@ -642,10 +642,10 @@ async function boot() {
 
   const _c = new THREE.Vector3(), _white = new THREE.Vector3(1, 1, 1);
   const QUALITY_LEVELS = [
-    { pr: Math.min(devicePixelRatio, coarse ? 1.75 : 2), bloom: true, bg: 0.5 },
-    { pr: Math.min(devicePixelRatio, 1.5), bloom: true, bg: 0.42 },
-    { pr: 1, bloom: true, bg: 0.36 },
-    { pr: 1, bloom: false, bg: 0.3 },
+    { pr: Math.min(devicePixelRatio, coarse ? 1.75 : 2), bloom: true, bg: 0.75 },
+    { pr: Math.min(devicePixelRatio, 1.5), bloom: true, bg: 0.6 },
+    { pr: 1, bloom: true, bg: 0.45 },
+    { pr: 1, bloom: false, bg: 0.35 },
   ];
   const wantBloom = bloomOn;
   let qLevel = 0, qMin = 0, qCool = 4, frameMs = 16, lastRaw = performance.now();
