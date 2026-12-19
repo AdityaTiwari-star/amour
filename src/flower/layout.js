@@ -11,10 +11,10 @@
 import { rng, shuffled } from '../util/rng.js';
 import { KIND } from './surfaces.js';
 
-const GAP = 0.8;          // minimum gap between phrases (em)
-const MAX_GAP = 1.9;
+const GAP = 0.42;         // minimum gap between phrases (em)
+const MAX_GAP = 1.0;
 const MAX_FOLD = 0.9;      // chord / arc must stay above this (≈ 90° of turn per phrase)
-const MIN_EXPOSURE = 0.07;
+const MIN_EXPOSURE = 0.02;
 
 /* ───────────────────────── rows ───────────────────────── */
 
@@ -31,30 +31,38 @@ function makeRow(surface, pts) {
 }
 
 function petalRows(s, em, pitch) {
-  const rows = [], margin = 0.5 * pitch, dl = em * 0.45;
-  for (let uc = 0.975; uc > 0.05; uc -= pitch / s.L) {
-    const w0 = s.width(uc);
-    if (w0 < margin * 1.4) continue;
-    const R = Math.max(1.5 * w0, 0.2);
+  const rows = [], margin = 0.22 * pitch, dl = em * 0.45;
+  const add = (pts) => {
+    if (pts.length < 8) return;
+    const row = makeRow(s, Float32Array.from(pts));
+    if (row.len > 2.2 * em) rows.push(row);
+  };
+  // The rows are arcs that droop toward their ends, so they start above the tip: those upper arcs only exist
+  // on the two shoulders of the petal, which would otherwise stay bare.
+  const TOP = 0.988;
+  for (let uc = 0.975 + Math.ceil(0.6 / (pitch / s.L)) * (pitch / s.L); uc > 0.05; uc -= pitch / s.L) {
+    const shoulder = uc > TOP;
+    const w0 = s.width(Math.min(uc, 0.975));
+    if (!shoulder && w0 < margin * 1.4) continue;
+    const R = Math.max(1.5 * s.width(Math.min(uc, 0.75)), 0.2);   // upper rows curve as gently as those below
     const uAt = (l) => uc - (R - Math.sqrt(R * R - Math.min(l * l, R * R * 0.998))) / s.L;
     const side = (sign) => {
       const out = [];
-      for (let l = 0; ; l += dl) {
+      for (let l = 0; l <= R; l += dl) {
         const u = uAt(l);
         if (u < 0.02) break;
+        if (u > TOP) continue;
         const w = s.width(u);
-        if (l > w - margin) break;
+        // a shoulder row may start outside the outline and only come inside further along
+        if (l > w - margin) { if (shoulder && !out.length) continue; break; }
         out.push(u, sign * (l / w));
       }
       return out;
     };
     const left = side(-1), right = side(1);
-    const pts = [];
-    for (let i = left.length - 2; i >= 2; i -= 2) pts.push(left[i], left[i + 1]); // skip duplicate centre
-    for (let i = 0; i < right.length; i += 2) pts.push(right[i], right[i + 1]);
-    if (pts.length < 8) continue;
-    const row = makeRow(s, Float32Array.from(pts));
-    if (row.len > 2.5 * em) rows.push(row);
+    const flipped = [];
+    for (let i = left.length - 2; i >= (shoulder ? 0 : 2); i -= 2) flipped.push(left[i], left[i + 1]); // full rows: skip the duplicate centre
+    if (shoulder) { add(flipped); add(right); } else add(flipped.concat(right));
   }
   return rows;
 }
@@ -154,19 +162,30 @@ class PhraseQueue {
     if (best < 0) return -1;
     return this.q.splice(best, 1)[0];
   }
+  /** At the end of a row: the longest phrase among many that still fits, so rows run right up to the edge. */
+  takeShort(room, widths, ok) {
+    if (this.q.length < 64) this.refill();
+    let best = -1, bw = -1;
+    for (let i = 0; i < 64; i++) {
+      const w = widths[this.q[i]];
+      if (w <= room && w > bw && (!ok || ok(this.q[i], w))) { best = i; bw = w; }
+    }
+    return best < 0 ? -1 : this.q.splice(best, 1)[0];
+  }
 }
 
 function packRow(row, queue, widthsWorld, em, cellHalf) {
   const out = [];
   let x = 0, used = 0, skipped = false;
   for (;;) {
-    const room = row.len - x - (out.length ? 0 : 0);
-    const xx = x;
-    const idx = queue.take(room, widthsWorld, (k, w) => bendOK(row, xx + w / 2, cellHalf[k]));
+    const room = row.len - x;
+    const xx = x, ok = (k, w) => bendOK(row, xx + w / 2, cellHalf[k]);
+    let idx = queue.take(room, widthsWorld, ok);
+    if (idx < 0) idx = queue.takeShort(room, widthsWorld, ok);
     if (idx < 0) {
-      // nothing fits here (tight bend or end of row): slide forward a little and try again
-      x += em * 1.2; skipped = true;
-      if (x > row.len - 2 * em) break;
+      // nothing fits here: a tight bend (slide past it) or simply the end of the row
+      if (room < 2 * em) break;
+      x += em * 0.6; skipped = true;
       continue;
     }
     out.push({ idx, w: widthsWorld[idx], x });
@@ -196,7 +215,7 @@ export function layoutFlower(garden, atlas, exposureAt, opts) {
   const faceOf = (s) => (s.kind === KIND.STEM ? [0] : [0, 1]);
 
   function pass(em, emit) {
-    const pitch = em * lineEm * 1.1;
+    const pitch = em * lineEm * 0.9;
     const widths = info.map((e) => e.inkW * em);
     const cellHalf = info.map((e) => (e.cellW * em) / 2);
     const queue = new PhraseQueue(info.length, 1234);

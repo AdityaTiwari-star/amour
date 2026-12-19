@@ -293,7 +293,7 @@ html[data-theme='neon'] #mark { color: #5ff3ff; }
 @media (max-width: 380px) { #logo { gap: 6px; } }
 #wordmark { font-size: 1.28em; }
 @media (max-width: 520px) { #wordmark { font-size: 1em; } #mark { width: 32px; } }
-@media (max-width: 380px) { header button { width: 36px; height: 36px; margin-left: 3px; } #mark { width: 27px; } #wordmark { font-size: .88em; } #logo { gap: 5px; } }
+@media (max-width: 430px) { header button { width: 36px; height: 36px; margin-left: 3px; } #mark { width: 27px; } #wordmark { font-size: .88em; } #logo { gap: 5px; } }
 
 html[data-theme='bow'] { --l1: #fff0cf; --l2: #ff9a4a; --l3: #fff; --lg: #ff9a4a; --ls: #2a0a1c; }
 html[data-theme='lake'] { --l1: #7a1e3f; --l2: #e0457f; --l3: #7a1e3f; --lg: #fff; --ls: #fff; }
