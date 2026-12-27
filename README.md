@@ -12,6 +12,13 @@ npm run build        # → dist/  (relative base, deploy anywhere static)
 npm run preview
 ```
 
+## Publish on GitHub Pages
+
+The `main` branch is deployed automatically by GitHub Actions. In the repository,
+open **Settings → Pages** and set the build and deployment source to **GitHub Actions**.
+Then push or merge your changes to `main`; the live URL appears in the Pages settings
+and in the deployment workflow run.
+
 Query options: `?quality=high` (22 186 phrases) · `?quality=desktop` (17 000) · `?quality=mobile` (9 600) ·
 `?dedication=Your+words` · `?shell=1` (debug: draws the otherwise invisible depth shell).
 Mobile / coarse-pointer devices default to the mobile preset, everything else to desktop.
